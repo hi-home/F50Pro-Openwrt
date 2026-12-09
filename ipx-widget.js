@@ -1,4 +1,4 @@
-// ipx.al IP 健康小组件 · Egern 通用脚本 (generic) v26
+// ipx.al IP 健康小组件 · Egern 通用脚本 (generic) v27
 // 数据来源:
 //   报告: https://ipx.al/api/report/self (当前出口) 或 /api/report/<IP>
 //   AI 检测: 与 ipx.al/ai 网页版同款做法 — 直接请求每家 AI 服务的
@@ -415,12 +415,12 @@ export default async function (ctx) {
   }
 
   // ---- 主屏幕大: 地点行(更新时间 · IPX) + 左右两栏(左: IP/ASN/类型/风险行, 右: 下移对齐的分数徽章+▼+小条+刻度) + 三栏表(表头一行 + 数据三栏, 行对齐) + 底部空白顶上去 ----
-  // 结论小药丸: 圆角底 + 彩色点 + 彩色字 (参考 ipx.al 网页版结论列的样式); 底色是状态色的深色版, 深浅模式都可读
+  // 结论小药丸: 椭圆胶囊 (圆角 = 高的一半以上, 一定要显式大数值, 'auto' 只会跟小组件容器圆角, 不是胶囊)
   function verdictPill(text, color, size) {
     const bg = color === GREEN ? '#234A2E' : color === RED ? '#4A2320' : '#4A3A1E';
     return {
       type: 'stack', direction: 'row', alignItems: 'center',
-      backgroundColor: bg, borderRadius: 'auto', padding: [1, 5],
+      backgroundColor: bg, borderRadius: 10, padding: [1, 4],
       children: [txt(text, size, 'regular', color, { maxLines: 1, minScale: 0.8 })],
     };
   }
@@ -438,7 +438,7 @@ export default async function (ctx) {
     return items.map((x) => row([
       serviceLabel(x, nameSize || 11, useShort),
       spacer(),
-      verdictPill(verdictFn(x.status) + (showHow === false ? '' : (x.how ? ' · ' + x.how : '')), colorFn(x.status), nameSize || 9),
+      verdictPill(verdictFn(x.status) + (showHow === false ? '' : (x.how ? ' · ' + x.how : '')), colorFn(x.status), (nameSize || 11) - 1),
     ], 4));
   }
   const bigKids = [
