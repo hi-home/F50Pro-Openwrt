@@ -1,4 +1,4 @@
-// ipx.al IP 健康小组件 · Egern 通用脚本 (generic) v36
+// ipx.al IP 健康小组件 · Egern 通用脚本 (generic) v37
 // 数据来源:
 //   报告: https://ipx.al/api/report/self (当前出口) 或 /api/report/<IP>
 //   AI 检测: 与 ipx.al/ai 网页版同款做法 — 直接请求每家 AI 服务的
@@ -467,7 +467,7 @@ export default async function (ctx) {
     // 标题和数据行分开两层: 外层行距 12(标题到第一行的距离, 两张卡片一样, 所以三栏第一行上下对齐);
     // 内层数据行距 AI 11、流媒体 22——流媒体 6 行用 22 的行距, 底刚好落到和 AI 8 行的底差不多高, 中间 5 段距离均匀
     {
-      type: 'stack', direction: 'row', alignItems: 'start', gap: 10,
+      type: 'stack', direction: 'row', alignItems: 'stretch', gap: 10,
       children: [
         Object.assign(col([
           Object.assign(row([txt('AI 检测', 14, 'semibold', undefined, { maxLines: 1, minScale: 0.8 }), spacer(), txt(aiOk + '/' + AI_SERVICES.length + ' 可用', 10, 'regular', GRAY, { maxLines: 1, minScale: 0.8 })]), { height: 18 }),
@@ -478,8 +478,8 @@ export default async function (ctx) {
           {
             type: 'stack', direction: 'row', alignItems: 'start', gap: 10,
             children: [
-              Object.assign(col(tableRows(stream.slice(0, 6), streamColor, 11, true), 22), { flex: 1 }),
-              Object.assign(col(tableRows(stream.slice(6), streamColor, 11, true), 22), { flex: 1 }),
+              Object.assign(col(tableRows(stream.slice(0, 6), streamColor, 11, true), 21.6), { flex: 1 }),
+              Object.assign(col(tableRows(stream.slice(6), streamColor, 11, true), 21.6), { flex: 1 }),
             ],
           },
         ], 12), { flex: 2, backgroundColor: CARD_BG, borderRadius: 12, padding: [10, 8] }),
