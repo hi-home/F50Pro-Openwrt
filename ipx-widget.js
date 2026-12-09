@@ -1,4 +1,4 @@
-// ipx.al IP 健康小组件 · Egern 通用脚本 (generic) v17
+// ipx.al IP 健康小组件 · Egern 通用脚本 (generic) v18
 // 数据来源:
 //   报告: https://ipx.al/api/report/self (当前出口) 或 /api/report/<IP>
 //   AI 检测: 与 ipx.al/ai 网页版同款做法 — 直接请求每家 AI 服务的
@@ -420,8 +420,7 @@ export default async function (ctx) {
         ], 2), { flex: 1 }),
       ],
     },
-    // 三栏各带自己的标题行(和 v15 一样的结构, 不再把表头单独抽出来): 三栏行距都是 12, 行上下对齐;
-    // 流媒体两栏标题行等高——“流媒体”14 号, 右边那栏标题行前面加一个 14 号空格撑到同样高度, 这样两栏第一行从同一高度起
+    // 三栏各带自己的标题行: AI 栏行距 12, 流媒体两栏行距 20——两栏标题行等高(“流媒体”14 号, 右边那栏标题行前面加一个 14 号空格撑到同样高度), 所以流媒体两栏从同一高度起、同一行距, 互相之间对齐; 行距拉大是让流媒体 6 行的底和 AI 8 行的底对齐, 把下面空位填上(流媒体的行和 AI 的行不会逐行对上, 但她说了不用和左边对齐)
     {
       type: 'stack', direction: 'row', alignItems: 'start', gap: 10,
       children: [
@@ -430,10 +429,10 @@ export default async function (ctx) {
         ].concat(tableRows(ai, aiColor, aiVerdict, 11)), 12), { flex: 1 }),
         Object.assign(col([
           row([txt('流媒体', 14, 'semibold', undefined, { maxLines: 1, minScale: 0.8 })]),
-        ].concat(tableRows(stream.slice(0, 6), streamColor, streamVerdict, 10, true, false)), 12), { flex: 1 }),
+        ].concat(tableRows(stream.slice(0, 6), streamColor, streamVerdict, 10, true, false)), 20), { flex: 1 }),
         Object.assign(col([
           row([txt(' ', 14, 'regular', undefined, { maxLines: 1 }), spacer(), txt(streamOk + '/' + STREAM_SERVICES.length + ' 可看', 10, 'regular', GRAY, { maxLines: 1, minScale: 0.8 })]),
-        ].concat(tableRows(stream.slice(6), streamColor, streamVerdict, 10, true, false)), 12), { flex: 1 }),
+        ].concat(tableRows(stream.slice(6), streamColor, streamVerdict, 10, true, false)), 20), { flex: 1 }),
       ],
     },
     { type: 'spacer', flex: 1 },
