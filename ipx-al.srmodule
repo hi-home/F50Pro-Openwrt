@@ -1,4 +1,4 @@
-name: "IP 健康小组件"
+name: "IP 健康小组件（仅支持大组件）"
 description: "在 Egern 主屏幕 / 锁屏小组件里显示当前出口 IP 的 ipx.al 健康分、原生/机房类型、ASN、AI 可用情况与扣分明细。点小组件打开完整报告。"
 author: "Muse for Candy"
 homepage: "https://ipx.al"
