@@ -1,4 +1,4 @@
-// ipx.al IP 健康小组件 · Egern 通用脚本 (generic) v28
+// ipx.al IP 健康小组件 · Egern 通用脚本 (generic) v29
 // 数据来源:
 //   报告: https://ipx.al/api/report/self (当前出口) 或 /api/report/<IP>
 //   AI 检测: 与 ipx.al/ai 网页版同款做法 — 直接请求每家 AI 服务的
@@ -231,7 +231,7 @@ export default async function (ctx) {
     return Promise.all(jobs);
   }
   const aiColor = (st) => (st === 'ok' ? GREEN : st === 'inferred-ok' ? YELLOW : st === 'unknown' ? YELLOW : RED);
-  const aiVerdict = (st) => (st === 'ok' ? '可以使用' : st === 'blocked' ? '不服务地区' : st === 'unreachable' ? '无法连接' : st === 'inferred-ok' ? '推断可用' : st === 'inferred-blocked' ? '推断不可' : '未知');
+  const aiVerdict = (st) => (st === 'ok' ? '可使用' : st === 'blocked' ? '不服务地区' : st === 'unreachable' ? '无法连接' : st === 'inferred-ok' ? '推断可用' : st === 'inferred-blocked' ? '推断不可' : '未知');
 
   // ---- 检测: 流媒体 (ipx.al/stream 同款) ----
   // 每项: {name, short, status: ok|unreachable|unknown|blocked, ms, loc, how: 实测|推断}
@@ -421,7 +421,7 @@ export default async function (ctx) {
     return {
       type: 'stack', direction: 'row', alignItems: 'center',
       backgroundColor: bg, borderRadius: 10, padding: [1, 4],
-      children: [txt(text, size, 'regular', color, { maxLines: 1, minScale: 0.8 })],
+      children: [txt(text, size, 'regular', color, { maxLines: 1, minScale: 1 })],
     };
   }
   // 服务名前的小图标 (官网 favicon) + 名字; 名字不缩放 (minScale 1), 否则长名字 (Perplexity) 会缩得比短名字小, 看起来粗细不一
