@@ -1,4 +1,4 @@
-// ipx.al IP 健康小组件 · Egern 通用脚本 (generic) v33
+// ipx.al IP 健康小组件 · Egern 通用脚本 (generic) v34
 // 数据来源:
 //   报告: https://ipx.al/api/report/self (当前出口) 或 /api/report/<IP>
 //   AI 检测: 与 ipx.al/ai 网页版同款做法 — 直接请求每家 AI 服务的
@@ -223,12 +223,10 @@ export default async function (ctx) {
           return { ...s, status: blocked ? 'inferred-blocked' : 'inferred-ok', ip: j.ip, loc: j.country };
         } catch (e) { return { ...s, status: 'unknown' }; }
       }
-      const t0 = Date.now();
       const o = await traceOne(s.url);
-      const ms = Date.now() - t0;
-      if (!o) return { ...s, status: 'unreachable', ms: null };
+      if (!o) return { ...s, status: 'unreachable' };
       const blocked = (AI_BLOCKED[s.provider] || []).includes(o.loc);
-      return { ...s, status: blocked ? 'blocked' : 'ok', ip: o.ip, loc: o.loc, ms };
+      return { ...s, status: blocked ? 'blocked' : 'ok', ip: o.ip, loc: o.loc };
     });
     return Promise.all(jobs);
   }
@@ -416,27 +414,27 @@ export default async function (ctx) {
 
   // ---- 主屏幕大: 地点行(更新时间 · IPX) + 左右两栏(左: IP/ASN/类型/风险行, 右: 下移对齐的分数徽章+▼+小条+刻度) + 三栏表(表头一行 + 数据三栏, 行对齐) + 底部空白顶上去 ----
   // 名字直接套进椭圆胶囊: 底色是状态色的深色版, 字是状态色的亮色 (绿=可用/可看, 红=连不上/不在服务地区, 黄=推断/未知)
+  // 名字椭圆: 固定宽度 72, 字用左右 spacer 居中, 所有椭圆一样大
   function namePill(text, color, size, pad) {
     const bg = color === GREEN ? '#234A2E' : color === RED ? '#4A2320' : '#4A3A1E';
+    const t = txt(text, size, 'regular', color, { maxLines: 1, minScale: 1 });
     return {
       type: 'stack', direction: 'row', alignItems: 'center',
-      backgroundColor: bg, borderRadius: 10, padding: pad || [1, 6],
-      children: [txt(text, size, 'regular', color, { maxLines: 1, minScale: 1 })],
+      backgroundColor: bg, borderRadius: 10, padding: pad || [1, 6], width: 72,
+      children: [spacer(), t, spacer()],
     };
   }
-  // 服务名前的小图标 (官网 favicon) + 名字椭圆 + 贴着的延迟椭圆 (同色, gap 2, 两端圆角让相接处上下凹进去); 名字不缩放 (minScale 1), 粗细统一; 延迟只显示数字 (毫秒)
+  // 服务名前的小图标 (官网 favicon) + 名字椭圆 (固定宽 72, 字居中); 名字不缩放 (minScale 1), 粗细统一
   function serviceLabel(x, size, useShort, color) {
-    const ovals = [namePill(useShort ? x.short : x.name, color, size)];
-    if (x.ms != null) ovals.push(namePill(String(x.ms), color, 9, [1, 4]));
     return {
       type: 'stack', direction: 'row', alignItems: 'center', gap: 4,
       children: [
         { type: 'image', src: ICONS[x.icon] || '', width: 12, height: 12, resizeMode: 'contain', borderRadius: 3 },
-        { type: 'stack', direction: 'row', alignItems: 'center', gap: 2, children: ovals },
+        namePill(useShort ? x.short : x.name, color, size),
       ],
     };
   }
-  // 每行 = 图标 + 名字椭圆 (+ 贴着的延迟椭圆, 椭圆颜色就是状态)
+  // 每行 = 图标 + 名字椭圆 (固定宽, 椭圆颜色就是状态)
   function tableRows(items, colorFn, nameSize, useShort) {
     return items.map((x) => row([
       serviceLabel(x, nameSize || 11, useShort, colorFn(x.status)),
