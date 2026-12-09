@@ -1,4 +1,4 @@
-// ipx.al IP 健康小组件 · Egern 通用脚本 (generic) v19
+// ipx.al IP 健康小组件 · Egern 通用脚本 (generic) v20
 // 数据来源:
 //   报告: https://ipx.al/api/report/self (当前出口) 或 /api/report/<IP>
 //   AI 检测: 与 ipx.al/ai 网页版同款做法 — 直接请求每家 AI 服务的
@@ -250,7 +250,7 @@ export default async function (ctx) {
     return Promise.all(jobs);
   }
   const streamColor = (st) => (st === 'ok' ? GREEN : st === 'unknown' ? YELLOW : RED);
-  const streamVerdict = (st) => (st === 'ok' ? '地区可看' : st === 'unreachable' ? '连不上' : st === 'unknown' ? '地区未知' : '不在服务地区');
+  const streamVerdict = (st) => (st === 'ok' ? '可看' : st === 'unreachable' ? '连不上' : st === 'unknown' ? '地区未知' : '不在服务地区');
 
   // ---- 取数 ----
   let report = null, ai = null, stream = null, fromCache = false;
@@ -426,16 +426,16 @@ export default async function (ctx) {
       type: 'stack', direction: 'row', alignItems: 'start', gap: 10,
       children: [
         Object.assign(col([
-          row([txt('AI 检测', 14, 'semibold', undefined, { maxLines: 1, minScale: 0.8 }), spacer(), txt(aiOk + '/' + AI_SERVICES.length + ' 可用', 10, 'regular', GRAY, { maxLines: 1, minScale: 0.8 })]),
-          col(tableRows(ai, aiColor, aiVerdict, 11), 12),
+          row([txt('AI 检测', 15, 'semibold', undefined, { maxLines: 1, minScale: 0.8 }), spacer(), txt(aiOk + '/' + AI_SERVICES.length + ' 可用', 11, 'regular', GRAY, { maxLines: 1, minScale: 0.8 })]),
+          col(tableRows(ai, aiColor, aiVerdict, 12), 12),
         ], 12), { flex: 1 }),
         Object.assign(col([
-          row([txt('流媒体', 14, 'semibold', undefined, { maxLines: 1, minScale: 0.8 })]),
-          col(tableRows(stream.slice(0, 6), streamColor, streamVerdict, 10, true, false), 24),
+          row([txt('流媒体', 15, 'semibold', undefined, { maxLines: 1, minScale: 0.8 })]),
+          col(tableRows(stream.slice(0, 6), streamColor, streamVerdict, 12, true, false), 23),
         ], 12), { flex: 1 }),
         Object.assign(col([
-          row([txt(' ', 14, 'regular', undefined, { maxLines: 1 }), spacer(), txt(streamOk + '/' + STREAM_SERVICES.length + ' 可看', 10, 'regular', GRAY, { maxLines: 1, minScale: 0.8 })]),
-          col(tableRows(stream.slice(6), streamColor, streamVerdict, 10, true, false), 24),
+          row([txt(' ', 15, 'regular', undefined, { maxLines: 1 }), spacer(), txt(streamOk + '/' + STREAM_SERVICES.length + ' 可看', 11, 'regular', GRAY, { maxLines: 1, minScale: 0.8 })]),
+          col(tableRows(stream.slice(6), streamColor, streamVerdict, 12, true, false), 23),
         ], 12), { flex: 1 }),
       ],
     },
