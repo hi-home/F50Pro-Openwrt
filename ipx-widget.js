@@ -1,4 +1,4 @@
-// ipx.al IP 健康小组件 · Egern 通用脚本 (generic) v39
+// ipx.al IP 健康小组件 · Egern 通用脚本 (generic) v40
 // 数据来源:
 //   报告: https://ipx.al/api/report/self (当前出口) 或 /api/report/<IP>
 //   AI 检测: 与 ipx.al/ai 网页版同款做法 — 直接请求每家 AI 服务的
@@ -463,26 +463,27 @@ export default async function (ctx) {
         ], 2), { flex: 1 }),
       ],
     },
-    // 两个罩子卡片: AI 一张 (标题 + 8 行), 流媒体两列拼一张 (标题 + 左右各 6 行); 卡片底色比 widget 底略深/浅一档, 圆角 12, 内边距 [10, 8]
-    // 标题和数据行分开两层: 外层行距 12(标题到第一行的距离, 两张卡片一样, 所以三栏第一行上下对齐);
-    // 内层数据行距 AI 11、流媒体 22——流媒体 6 行用 22 的行距, 底刚好落到和 AI 8 行的底差不多高, 中间 5 段距离均匀
+    // 两个罩子卡片: AI 一张 (标题 + 8 行), 流媒体两列拼一张 (标题 + 左右各 6 行); 卡片底色比 widget 底略深/浅一档, 圆角 12, 内边距 [6, 8]
+    // 标题和数据行分开两层: 外层行距 8(标题到第一行的距离, 两张卡片一样, 所以三栏第一行上下对齐);
+    // 内层数据行距 AI 10、流媒体 20——流媒体 6 行用 20 的行距, 底刚好落到和 AI 8 行的底差不多高, 中间 5 段距离均匀
+    // v40: 罩子加了内边距后整块变高, 底行被截掉, 所以 padding [10,8]->[6,8]、外层 12->8、AI 11->10、流媒体 22->20, 共收紧约 29pt 让它装进大组件
     {
       type: 'stack', direction: 'row', alignItems: 'start', gap: 10,
       children: [
         Object.assign(col([
           Object.assign(row([txt('AI 检测', 14, 'semibold', undefined, { maxLines: 1, minScale: 0.8 }), spacer(), txt(aiOk + '/' + AI_SERVICES.length + ' 可用', 10, 'regular', GRAY, { maxLines: 1, minScale: 0.8 })]), { height: 18 }),
-          col(tableRows(ai.map((x) => (x.name === 'Anthropic API' ? { ...x, name: 'Anthropic' } : x.name === 'OpenAI API' ? { ...x, name: 'OpenAI' } : x)), aiColor, 11, false), 11),
-        ], 12), { flex: 1, backgroundColor: CARD_BG, borderRadius: 12, padding: [10, 8] }),
+          col(tableRows(ai.map((x) => (x.name === 'Anthropic API' ? { ...x, name: 'Anthropic' } : x.name === 'OpenAI API' ? { ...x, name: 'OpenAI' } : x)), aiColor, 11, false), 10),
+        ], 8), { flex: 1, backgroundColor: CARD_BG, borderRadius: 12, padding: [6, 8] }),
         Object.assign(col([
           Object.assign(row([txt('流媒体', 14, 'semibold', undefined, { maxLines: 1, minScale: 0.8 }), spacer(), txt(streamOk + '/' + STREAM_SERVICES.length + ' 可看', 10, 'regular', GRAY, { maxLines: 1, minScale: 0.8 })]), { height: 18 }),
           {
             type: 'stack', direction: 'row', alignItems: 'start', gap: 10,
             children: [
-              Object.assign(col(tableRows(stream.slice(0, 6), streamColor, 11, true), 22), { flex: 1 }),
-              Object.assign(col(tableRows(stream.slice(6), streamColor, 11, true), 22), { flex: 1 }),
+              Object.assign(col(tableRows(stream.slice(0, 6), streamColor, 11, true), 20), { flex: 1 }),
+              Object.assign(col(tableRows(stream.slice(6), streamColor, 11, true), 20), { flex: 1 }),
             ],
           },
-        ], 12), { flex: 2, backgroundColor: CARD_BG, borderRadius: 12, padding: [10, 8] }),
+        ], 8), { flex: 2, backgroundColor: CARD_BG, borderRadius: 12, padding: [6, 8] }),
       ],
     },
     { type: 'spacer', flex: 1 },
