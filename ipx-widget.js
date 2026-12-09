@@ -1,4 +1,4 @@
-// ipx.al IP 健康小组件 · Egern 通用脚本 (generic) v20
+// ipx.al IP 健康小组件 · Egern 通用脚本 (generic) v21
 // 数据来源:
 //   报告: https://ipx.al/api/report/self (当前出口) 或 /api/report/<IP>
 //   AI 检测: 与 ipx.al/ai 网页版同款做法 — 直接请求每家 AI 服务的
@@ -402,7 +402,7 @@ export default async function (ctx) {
     row([
       txt(flag(cc) + ' ' + place, 14, 'semibold', undefined, { flex: 1, maxLines: 1, minScale: 0.8 }),
       dot('#FF9500', 10),
-      txt('更新 ' + fmtUpdate(fetchedAt) + ' · ' + label + (fromCache ? ' · 缓存' : ''), 10, 'regular', '#888888'),
+      txt('更新 ' + fmtUpdate(fetchedAt) + (fromCache ? ' · 缓存' : ''), 10, 'regular', '#888888'),
     ], 4),
     {
       type: 'stack', direction: 'row', alignItems: 'start', gap: 12,
@@ -431,11 +431,11 @@ export default async function (ctx) {
         ], 12), { flex: 1 }),
         Object.assign(col([
           row([txt('流媒体', 15, 'semibold', undefined, { maxLines: 1, minScale: 0.8 })]),
-          col(tableRows(stream.slice(0, 6), streamColor, streamVerdict, 12, true, false), 23),
+          col(tableRows(stream.slice(0, 6), streamColor, streamVerdict, 12, true, false), 22),
         ], 12), { flex: 1 }),
         Object.assign(col([
           row([txt(' ', 15, 'regular', undefined, { maxLines: 1 }), spacer(), txt(streamOk + '/' + STREAM_SERVICES.length + ' 可看', 11, 'regular', GRAY, { maxLines: 1, minScale: 0.8 })]),
-          col(tableRows(stream.slice(6), streamColor, streamVerdict, 12, true, false), 23),
+          col(tableRows(stream.slice(6), streamColor, streamVerdict, 12, true, false), 22),
         ], 12), { flex: 1 }),
       ],
     },
