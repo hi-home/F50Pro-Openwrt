@@ -3,19 +3,23 @@
 // 用法见同目录 README.md。无任何 key / 账号, 不记录查询。
 //
 // 环境变量 (在小组件 / 模块的 Env 里改, 全部可选):
-//   POLICY  - 走哪个策略组, 如 "美国节点" / "自动选择"; 留空 = 按 Egern 分流走(默认 final 组)
-//   IP      - 指定查某个 IP, 如 149.7.2.120; 留空 = 查当前出口 IP
-//   MASK_IP - "true" (默认) 遮住 IP 中间段, "false" 显示完整 IP
+//   POLICY          - 走哪个策略组, 如 "美国节点" / "自动选择"; 留空 = 按 Egern 分流走(默认 final 组)
+//   IP              - 指定查某个 IP, 如 149.7.2.120; 留空 = 查当前出口 IP
+//   MASK_IP         - "true" (默认) 遮住 IP 中间段, "false" 显示完整 IP
+//   REFRESH_MINUTES - 刷新间隔(分钟), 默认 10
+//   LABEL           - 右下角显示的名称, 默认 "IPX"
 
 export default async function (ctx) {
   const env = (ctx && ctx.env) || {};
   const policy = (env.POLICY || '').trim();
   const fixedIp = (env.IP || '').trim();
   const maskIp = (env.MASK_IP || 'true') !== 'false';
+  const refreshMin = Math.min(120, Math.max(5, parseInt(env.REFRESH_MINUTES || '10', 10) || 10));
+  const label = (env.LABEL || 'IPX').trim() || 'IPX';
   const family = ctx.widgetFamily || 'systemMedium';
 
   const now = new Date();
-  const refreshAfter = new Date(now.getTime() + 15 * 60 * 1000).toISOString();
+  const refreshAfter = new Date(now.getTime() + refreshMin * 60 * 1000).toISOString();
 
   const COUNTRY = {
     US: '美国', CN: '中国', HK: '香港', TW: '台湾', JP: '日本', KR: '韩国',
@@ -128,14 +132,14 @@ export default async function (ctx) {
     return { type: 'widget', url: reportUrl, children: [txt(String(score), 22, 'bold', scoreColor(score))] };
   }
   if (family === 'accessoryInline') {
-    return { type: 'widget', url: reportUrl, children: [txt('ipx ' + score + '分 ' + flag(cc) + ' ' + (COUNTRY[cc] || cc), 13, 'semibold')] };
+    return { type: 'widget', url: reportUrl, children: [txt(label + ' ' + score + '分 ' + flag(cc) + ' ' + (COUNTRY[cc] || cc), 13, 'semibold')] };
   }
   if (family === 'accessoryRectangular') {
     return {
       type: 'widget', url: reportUrl, padding: 12, gap: 2, refreshAfter,
       children: [
         row([txt(flag(cc) + ' ' + place, 14, 'semibold', undefined, { flex: 1, maxLines: 1 }), txt(score + '分', 14, 'bold', scoreColor(score))]),
-        txt(ipShown, 12, 'regular', { light: '#666666', dark: '#AAAAAA' }),
+        row([txt(ipShown, 12, 'regular', { light: '#666666', dark: '#AAAAAA' }, { flex: 1, maxLines: 1 }), txt(label, 11, 'regular', '#888888')]),
       ],
     };
   }
@@ -151,7 +155,10 @@ export default async function (ctx) {
         txt(ipShown, 12, 'regular', { light: '#666666', dark: '#AAAAAA' }, { maxLines: 1, minScale: 0.7 }),
         txt('AI ' + (aiOk ? '4/4 ✓' : '0/4 ✗'), 12, 'semibold', aiOk ? '#34C759' : '#FF3B30'),
         spacer(),
-        { type: 'date', date: fetchedAt, format: 'relative', font: { size: 11 }, textColor: '#888888' },
+        row([
+          { type: 'date', date: fetchedAt, format: 'relative', font: { size: 11 }, textColor: '#888888' },
+          txt(label, 11, 'regular', '#888888'),
+        ]),
       ],
     };
   }
@@ -181,7 +188,7 @@ export default async function (ctx) {
         11, 'regular', { light: '#666666', dark: '#AAAAAA' }, { maxLines: 1, minScale: 0.7 }),
       row([
         { type: 'date', date: fetchedAt, format: 'relative', font: { size: 11 }, textColor: '#888888' },
-        txt(fromCache ? '缓存' : 'ipx.al', 11, 'regular', '#888888'),
+        txt(label + (fromCache ? ' · 缓存' : ''), 11, 'regular', '#888888'),
       ]),
     ],
   };
@@ -205,7 +212,7 @@ export default async function (ctx) {
   }
   bigKids.push(row([
     { type: 'date', date: fetchedAt, format: 'relative', font: { size: 11 }, textColor: '#888888' },
-    txt(fromCache ? '缓存' : 'ipx.al', 11, 'regular', '#888888'),
+    txt(label + (fromCache ? ' · 缓存' : ''), 11, 'regular', '#888888'),
   ]));
   return { type: 'widget', url: reportUrl, padding: 16, gap: 5, refreshAfter, children: bigKids };
 }
