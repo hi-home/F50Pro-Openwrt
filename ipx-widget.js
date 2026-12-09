@@ -1,4 +1,4 @@
-// ipx.al IP 健康小组件 · Egern 通用脚本 (generic) v34
+// ipx.al IP 健康小组件 · Egern 通用脚本 (generic) v35
 // 数据来源:
 //   报告: https://ipx.al/api/report/self (当前出口) 或 /api/report/<IP>
 //   AI 检测: 与 ipx.al/ai 网页版同款做法 — 直接请求每家 AI 服务的
@@ -469,7 +469,7 @@ export default async function (ctx) {
       children: [
         Object.assign(col([
           Object.assign(row([txt('AI 检测', 14, 'semibold', undefined, { maxLines: 1, minScale: 0.8 }), spacer(), txt(aiOk + '/' + AI_SERVICES.length + ' 可用', 10, 'regular', GRAY, { maxLines: 1, minScale: 0.8 })]), { height: 18 }),
-          col(tableRows(ai.map((x) => (x.name === 'Anthropic API' ? { ...x, name: 'Anthropic' } : x.name === 'OpenAI API' ? { ...x, name: 'OpenAI' } : x)), aiColor, 11, false), 12),
+          col(tableRows(ai.map((x) => (x.name === 'Anthropic API' ? { ...x, name: 'Anthropic' } : x.name === 'OpenAI API' ? { ...x, name: 'OpenAI' } : x)), aiColor, 11, false), 11),
         ], 12), { flex: 1 }),
         Object.assign(col([
           Object.assign(row([txt('流媒体', 14, 'semibold', undefined, { maxLines: 1, minScale: 0.8 })]), { height: 18 }),
