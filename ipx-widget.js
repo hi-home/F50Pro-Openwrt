@@ -1,4 +1,4 @@
-// ipx.al IP 健康小组件 · Egern 通用脚本 (generic) v40
+// ipx.al IP 健康小组件 · Egern 通用脚本 (generic) v41
 // 数据来源:
 //   报告: https://ipx.al/api/report/self (当前出口) 或 /api/report/<IP>
 //   AI 检测: 与 ipx.al/ai 网页版同款做法 — 直接请求每家 AI 服务的
@@ -444,7 +444,6 @@ export default async function (ctx) {
   const bigKids = [
     row([
       txt(flag(cc) + ' ' + place, 14, 'semibold', undefined, { flex: 1, maxLines: 1, minScale: 0.8 }),
-      dot('#FF9500', 10),
       txt('更新 ' + fmtUpdate(fetchedAt) + (fromCache ? ' · 缓存' : ''), 10, 'regular', '#888888'),
     ], 4),
     {
