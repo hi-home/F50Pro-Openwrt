@@ -1,4 +1,4 @@
-// ipx.al IP 健康小组件 · Egern 通用脚本 (generic) v30
+// ipx.al IP 健康小组件 · Egern 通用脚本 (generic) v31
 // 数据来源:
 //   报告: https://ipx.al/api/report/self (当前出口) 或 /api/report/<IP>
 //   AI 检测: 与 ipx.al/ai 网页版同款做法 — 直接请求每家 AI 服务的
@@ -413,22 +413,29 @@ export default async function (ctx) {
   }
 
   // ---- 主屏幕大: 地点行(更新时间 · IPX) + 左右两栏(左: IP/ASN/类型/风险行, 右: 下移对齐的分数徽章+▼+小条+刻度) + 三栏表(表头一行 + 数据三栏, 行对齐) + 底部空白顶上去 ----
-  // 服务名前的小图标 (官网 favicon) + 名字; 名字不缩放 (minScale 1), 否则长名字 (Perplexity) 会缩得比短名字小, 看起来粗细不一
-  function serviceLabel(x, size, useShort) {
+  // 名字直接套进椭圆胶囊: 底色是状态色的深色版, 字是状态色的亮色 (绿=可用/可看, 红=连不上/不在服务地区, 黄=推断/未知)
+  function namePill(text, color, size) {
+    const bg = color === GREEN ? '#234A2E' : color === RED ? '#4A2320' : '#4A3A1E';
+    return {
+      type: 'stack', direction: 'row', alignItems: 'center',
+      backgroundColor: bg, borderRadius: 10, padding: [1, 6],
+      children: [txt(text, size, 'regular', color, { maxLines: 1, minScale: 1 })],
+    };
+  }
+  // 服务名前的小图标 (官网 favicon) + 套了椭圆的名字; 名字不缩放 (minScale 1), 粗细统一
+  function serviceLabel(x, size, useShort, color) {
     return {
       type: 'stack', direction: 'row', alignItems: 'center', gap: 4,
       children: [
         { type: 'image', src: ICONS[x.icon] || '', width: 12, height: 12, resizeMode: 'contain', borderRadius: 3 },
-        txt(useShort ? x.short : x.name, size, 'regular', undefined, { maxLines: 1, minScale: 1 }),
+        namePill(useShort ? x.short : x.name, color, size),
       ],
     };
   }
-  // 结论只剩一个彩色圆点 (绿=可用/可看, 红=连不上/不在服务地区, 黄=推断/未知), 不带文字不带药丸, 省宽度
+  // 每行 = 图标 + 套了椭圆的名字 (椭圆颜色就是状态); 右边不再放圆点
   function tableRows(items, colorFn, nameSize, useShort) {
     return items.map((x) => row([
-      serviceLabel(x, nameSize || 11, useShort),
-      spacer(),
-      dot(colorFn(x.status), nameSize || 11),
+      serviceLabel(x, nameSize || 11, useShort, colorFn(x.status)),
     ], 4));
   }
   const bigKids = [
