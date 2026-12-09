@@ -1,4 +1,4 @@
-// ipx.al IP 健康小组件 · Egern 通用脚本 (generic) v16
+// ipx.al IP 健康小组件 · Egern 通用脚本 (generic) v17
 // 数据来源:
 //   报告: https://ipx.al/api/report/self (当前出口) 或 /api/report/<IP>
 //   AI 检测: 与 ipx.al/ai 网页版同款做法 — 直接请求每家 AI 服务的
@@ -420,22 +420,22 @@ export default async function (ctx) {
         ], 2), { flex: 1 }),
       ],
     },
-    // 表头和数据分开两行: 表头三个标题各占一栏(和下面三栏同宽同间距), 数据三栏从同一高度起、同一行距, 这样三栏的行上下对齐, 不会越往下越错开
-    col([
-      row([
-        Object.assign(row([txt('AI 检测', 14, 'semibold', undefined, { maxLines: 1, minScale: 0.8 }), spacer(), txt(aiOk + '/' + AI_SERVICES.length + ' 可用', 10, 'regular', GRAY, { maxLines: 1, minScale: 0.8 })]), { flex: 1 }),
-        Object.assign(txt('流媒体', 15, 'semibold', undefined, { flex: 1, maxLines: 1, minScale: 0.8 }), { flex: 1 }),
-        Object.assign(row([spacer(), txt(streamOk + '/' + STREAM_SERVICES.length + ' 可看', 10, 'regular', GRAY, { maxLines: 1, minScale: 0.8 })]), { flex: 1 }),
-      ], 10),
-      {
-        type: 'stack', direction: 'row', alignItems: 'start', gap: 10,
-        children: [
-          Object.assign(col(tableRows(ai, aiColor, aiVerdict, 11), 12), { flex: 1 }),
-          Object.assign(col(tableRows(stream.slice(0, 6), streamColor, streamVerdict, 10, true, false), 12), { flex: 1 }),
-          Object.assign(col(tableRows(stream.slice(6), streamColor, streamVerdict, 10, true, false), 12), { flex: 1 }),
-        ],
-      },
-    ], 6),
+    // 三栏各带自己的标题行(和 v15 一样的结构, 不再把表头单独抽出来): 三栏行距都是 12, 行上下对齐;
+    // 流媒体两栏标题行等高——“流媒体”14 号, 右边那栏标题行前面加一个 14 号空格撑到同样高度, 这样两栏第一行从同一高度起
+    {
+      type: 'stack', direction: 'row', alignItems: 'start', gap: 10,
+      children: [
+        Object.assign(col([
+          row([txt('AI 检测', 14, 'semibold', undefined, { maxLines: 1, minScale: 0.8 }), spacer(), txt(aiOk + '/' + AI_SERVICES.length + ' 可用', 10, 'regular', GRAY, { maxLines: 1, minScale: 0.8 })]),
+        ].concat(tableRows(ai, aiColor, aiVerdict, 11)), 12), { flex: 1 }),
+        Object.assign(col([
+          row([txt('流媒体', 14, 'semibold', undefined, { maxLines: 1, minScale: 0.8 })]),
+        ].concat(tableRows(stream.slice(0, 6), streamColor, streamVerdict, 10, true, false)), 12), { flex: 1 }),
+        Object.assign(col([
+          row([txt(' ', 14, 'regular', undefined, { maxLines: 1 }), spacer(), txt(streamOk + '/' + STREAM_SERVICES.length + ' 可看', 10, 'regular', GRAY, { maxLines: 1, minScale: 0.8 })]),
+        ].concat(tableRows(stream.slice(6), streamColor, streamVerdict, 10, true, false)), 12), { flex: 1 }),
+      ],
+    },
     { type: 'spacer', flex: 1 },
   ];
   return { type: 'widget', url: reportUrl, padding: 16, gap: 8, refreshAfter, children: bigKids };
