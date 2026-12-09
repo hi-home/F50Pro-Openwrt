@@ -1,4 +1,4 @@
-// ipx.al IP 健康小组件 · Egern 通用脚本 (generic) v29
+// ipx.al IP 健康小组件 · Egern 通用脚本 (generic) v30
 // 数据来源:
 //   报告: https://ipx.al/api/report/self (当前出口) 或 /api/report/<IP>
 //   AI 检测: 与 ipx.al/ai 网页版同款做法 — 直接请求每家 AI 服务的
@@ -231,7 +231,6 @@ export default async function (ctx) {
     return Promise.all(jobs);
   }
   const aiColor = (st) => (st === 'ok' ? GREEN : st === 'inferred-ok' ? YELLOW : st === 'unknown' ? YELLOW : RED);
-  const aiVerdict = (st) => (st === 'ok' ? '可使用' : st === 'blocked' ? '不服务地区' : st === 'unreachable' ? '无法连接' : st === 'inferred-ok' ? '推断可用' : st === 'inferred-blocked' ? '推断不可' : '未知');
 
   // ---- 检测: 流媒体 (ipx.al/stream 同款) ----
   // 每项: {name, short, status: ok|unreachable|unknown|blocked, ms, loc, how: 实测|推断}
@@ -274,7 +273,6 @@ export default async function (ctx) {
     return Promise.all(jobs);
   }
   const streamColor = (st) => (st === 'ok' ? GREEN : st === 'unknown' ? YELLOW : RED);
-  const streamVerdict = (st) => (st === 'ok' ? '地区可看' : st === 'unreachable' ? '连不上' : st === 'unknown' ? '地区未知' : '不在服务地区');
 
   // ---- 取数 ----
   let report = null, ai = null, stream = null, fromCache = false;
@@ -415,15 +413,6 @@ export default async function (ctx) {
   }
 
   // ---- 主屏幕大: 地点行(更新时间 · IPX) + 左右两栏(左: IP/ASN/类型/风险行, 右: 下移对齐的分数徽章+▼+小条+刻度) + 三栏表(表头一行 + 数据三栏, 行对齐) + 底部空白顶上去 ----
-  // 结论小药丸: 椭圆胶囊 (圆角 = 高的一半以上, 一定要显式大数值, 'auto' 只会跟小组件容器圆角, 不是胶囊)
-  function verdictPill(text, color, size) {
-    const bg = color === GREEN ? '#234A2E' : color === RED ? '#4A2320' : '#4A3A1E';
-    return {
-      type: 'stack', direction: 'row', alignItems: 'center',
-      backgroundColor: bg, borderRadius: 10, padding: [1, 4],
-      children: [txt(text, size, 'regular', color, { maxLines: 1, minScale: 1 })],
-    };
-  }
   // 服务名前的小图标 (官网 favicon) + 名字; 名字不缩放 (minScale 1), 否则长名字 (Perplexity) 会缩得比短名字小, 看起来粗细不一
   function serviceLabel(x, size, useShort) {
     return {
@@ -434,11 +423,12 @@ export default async function (ctx) {
       ],
     };
   }
-  function tableRows(items, colorFn, verdictFn, nameSize, useShort, showHow) {
+  // 结论只剩一个彩色圆点 (绿=可用/可看, 红=连不上/不在服务地区, 黄=推断/未知), 不带文字不带药丸, 省宽度
+  function tableRows(items, colorFn, nameSize, useShort) {
     return items.map((x) => row([
       serviceLabel(x, nameSize || 11, useShort),
       spacer(),
-      verdictPill(verdictFn(x.status) + (showHow === false ? '' : (x.how ? ' · ' + x.how : '')), colorFn(x.status), (nameSize || 11) - 1),
+      dot(colorFn(x.status), nameSize || 11),
     ], 4));
   }
   const bigKids = [
@@ -470,15 +460,15 @@ export default async function (ctx) {
       children: [
         Object.assign(col([
           Object.assign(row([txt('AI 检测', 14, 'semibold', undefined, { maxLines: 1, minScale: 0.8 }), spacer(), txt(aiOk + '/' + AI_SERVICES.length + ' 可用', 10, 'regular', GRAY, { maxLines: 1, minScale: 0.8 })]), { height: 18 }),
-          col(tableRows(ai.map((x) => (x.name === 'Anthropic API' ? { ...x, name: 'Anthropic' } : x.name === 'OpenAI API' ? { ...x, name: 'OpenAI' } : x)), aiColor, aiVerdict, 11, false, false), 12),
+          col(tableRows(ai.map((x) => (x.name === 'Anthropic API' ? { ...x, name: 'Anthropic' } : x.name === 'OpenAI API' ? { ...x, name: 'OpenAI' } : x)), aiColor, 11, false), 12),
         ], 12), { flex: 1 }),
         Object.assign(col([
           Object.assign(row([txt('流媒体', 14, 'semibold', undefined, { maxLines: 1, minScale: 0.8 })]), { height: 18 }),
-          col(tableRows(stream.slice(0, 6), streamColor, streamVerdict, 11, true, false), 22),
+          col(tableRows(stream.slice(0, 6), streamColor, 11, true), 22),
         ], 12), { flex: 1 }),
         Object.assign(col([
           Object.assign(row([txt(' ', 14, 'regular', undefined, { maxLines: 1 }), spacer(), txt(streamOk + '/' + STREAM_SERVICES.length + ' 可看', 10, 'regular', GRAY, { maxLines: 1, minScale: 0.8 })]), { height: 18 }),
-          col(tableRows(stream.slice(6), streamColor, streamVerdict, 11, true, false), 22),
+          col(tableRows(stream.slice(6), streamColor, 11, true), 22),
         ], 12), { flex: 1 }),
       ],
     },
