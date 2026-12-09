@@ -1,4 +1,4 @@
-// ipx.al IP 健康小组件 · Egern 通用脚本 (generic) v11
+// ipx.al IP 健康小组件 · Egern 通用脚本 (generic) v12
 // 数据来源:
 //   报告: https://ipx.al/api/report/self (当前出口) 或 /api/report/<IP>
 //   AI 检测: 与 ipx.al/ai 网页版同款做法 — 直接请求每家 AI 服务的
@@ -91,16 +91,7 @@ export default async function (ctx) {
       children: [dot(color, size || 9), txt(name, size || 11, 'regular', undefined, { maxLines: 1, minScale: 0.7 })],
     };
   }
-  // 相对时间文字 (不用 date 元素, 避免它在某些渲染里占一整块高度): "16秒" / "3分钟" / "2小时"
-  function relTime(iso) {
-    const s = Math.max(0, Math.floor((now - new Date(iso)) / 1000));
-    if (s < 60) return s + '秒';
-    const m = Math.floor(s / 60);
-    if (m < 60) return m + '分钟';
-    const h = Math.floor(m / 60);
-    if (h < 24) return h + '小时';
-    return Math.floor(h / 24) + '天';
-  }
+  // 更新时间用 date 元素 (format:'relative'), iOS 会每秒刷新一次 ("16秒" 会一直跳); v10 曾换成算好的静态文字, 结果不跳了, v12 换回来 (已证实 date 元素不是顶部空档的原因)
   // ---- 健康分条 (图一的刻度 + 你刚发那张图的样式: 分数徽章浮在条上方, 落在分数对应的位置, 下面是刻度)
   // D 0-30 红 / C 30-50 橙 / B 50-70 黄 / A 70-85 浅绿 / A+ 85-100 深绿 (分数越高越绿, 和风险条方向反过来)
   const SCORE_SEGS = [[0, 30, '#FF3B30'], [30, 50, '#FF9500'], [50, 70, '#FFCC00'], [70, 85, '#30D158'], [85, 100, '#34C759']];
@@ -123,14 +114,14 @@ export default async function (ctx) {
   // 分数徽章: 彩色小牌 "42分 较差", 放在条上方, 左右用空白按分数比例顶开, 让它落在分数对应的位置
   // halfPct = 徽章半宽占容器宽度的百分比 (中号右栏约 17, 大号整宽约 9)
   // withPointer = 徽章下面再加一个 ▼ 小三角, 指着条上分数对应的位置 (参考那张 Ai合集图的样式)
-  function scoreBadgeRow(halfPct, withPointer) {
+  function scoreBadgeRow(halfPct, withPointer, textSize) {
     const left = Math.min(100 - halfPct * 2, Math.max(0, score - halfPct));
     const right = Math.max(0, 100 - left - halfPct * 2);
     const badgeRow = {
       type: 'stack', direction: 'row', alignItems: 'center', gap: 0,
       children: [
         { type: 'spacer', flex: left },
-        { type: 'stack', direction: 'row', alignItems: 'center', backgroundColor: scoreColor(score), borderRadius: 'auto', padding: [1, 5], children: [txt(score + '分 ' + grade, 10, 'bold', '#FFFFFF')] },
+        { type: 'stack', direction: 'row', alignItems: 'center', backgroundColor: scoreColor(score), borderRadius: 'auto', padding: [1, 5], children: [txt(score + '分 ' + grade, textSize || 10, 'bold', '#FFFFFF')] },
         { type: 'spacer', flex: right },
       ],
     };
@@ -139,7 +130,7 @@ export default async function (ctx) {
       type: 'stack', direction: 'row', alignItems: 'center', gap: 0,
       children: [
         { type: 'spacer', flex: left },
-        txt('▼', 8, 'bold', scoreColor(score)),
+        txt('▼', 9, 'bold', scoreColor(score)),
         { type: 'spacer', flex: right },
       ],
     };
@@ -313,6 +304,12 @@ export default async function (ctx) {
   const typeLabel = TYPE_LABEL[(report.type && report.type.verdict) || 'unknown'] || '未知类型';
   const nativeLabel = NATIVE_LABEL[(report.native && report.native.verdict) || 'unknown'] || '';
   const humanPct = report.network && typeof report.network.humanPct === 'number' ? report.network.humanPct + '%' : null;
+  // 风险行 (和 ipx.al 网页版底部的 "风险: 匿名 1 · 黑名单 1 · 网络 3" 同款, 取自报告 categories 里的 anon / bl / net 三项 hits)
+  const cats = Array.isArray(report.categories) ? report.categories : [];
+  const catHits = (k) => { const c = cats.find((x) => x && x.key === k); return c && typeof c.hits === 'number' ? c.hits : null; };
+  const riskAnon = catHits('anon'), riskBl = catHits('bl'), riskNet = catHits('net');
+  const riskLine = (riskAnon !== null && riskBl !== null && riskNet !== null)
+    ? '风险：匿名 ' + riskAnon + ' · 黑名单 ' + riskBl + ' · 网络 ' + riskNet : null;
   const fetchedAt = report.generatedAt || now.toISOString();
   const aiOk = (ai || []).filter((x) => x.status === 'ok' || x.status === 'inferred-ok').length;
   const streamOk = (stream || []).filter((x) => x.status === 'ok').length;
@@ -386,7 +383,7 @@ export default async function (ctx) {
     return { type: 'widget', url: reportUrl, padding: 12, gap: 3, refreshAfter, children: mediumKids };
   }
 
-  // ---- 主屏幕大: 地点行(更新时间是算好的文字 · IPX) + 左右两栏(左: IP/ASN/类型一行, 右: 分数徽章+▼+小条+刻度) + 三栏表(左: AI 表, 中/右: 流媒体表分两栏) + 底部空白顶上去 ----
+  // ---- 主屏幕大: 地点行(更新时间是 date 元素, 每秒会跳 · IPX) + 左右两栏(左: IP/ASN/类型/风险行, 右: 下移对齐的分数徽章+▼+小条+刻度) + 三栏表(左: AI 表, 中/右: 流媒体表分两栏) + 底部空白顶上去 ----
   function tableRows(items, colorFn, verdictFn, nameSize, useShort, showHow) {
     return items.map((x) => row([
       checkItem(useShort ? x.short : x.name, colorFn(x.status), nameSize || 9),
@@ -396,20 +393,23 @@ export default async function (ctx) {
   }
   const bigKids = [
     row([
-      txt(flag(cc) + ' ' + place, 13, 'semibold', undefined, { flex: 1, maxLines: 1, minScale: 0.8 }),
-      txt(relTime(fetchedAt) + ' · ' + label + (fromCache ? ' · 缓存' : ''), 10, 'regular', '#888888'),
+      txt(flag(cc) + ' ' + place, 14, 'semibold', undefined, { flex: 1, maxLines: 1, minScale: 0.8 }),
+      { type: 'date', date: fetchedAt, format: 'relative', font: { size: 10 }, textColor: '#888888' },
+      txt(' · ' + label + (fromCache ? ' · 缓存' : ''), 10, 'regular', '#888888'),
     ]),
     {
       type: 'stack', direction: 'row', alignItems: 'start', gap: 12,
       children: [
         Object.assign(col([
-          txt(ipShown, 16, 'bold', undefined, { maxLines: 1, minScale: 0.7 }),
-          txt((asn ? asn + ' ' : '') + nativeLabel + ' · ' + typeLabel + (humanPct ? ' · 人类 ' + humanPct : ''), 10, 'medium', undefined, { maxLines: 1, minScale: 0.7 }),
+          txt(ipShown, 18, 'bold', undefined, { maxLines: 1, minScale: 0.7 }),
+          txt((asn ? asn + ' ' : '') + nativeLabel + ' · ' + typeLabel + (humanPct ? ' · 人类 ' + humanPct : ''), 11, 'medium', undefined, { maxLines: 1, minScale: 0.7 }),
+          ...(riskLine ? [txt(riskLine, 11, 'medium', '#FF9500', { maxLines: 1, minScale: 0.7 })] : []),
         ], 2), { flex: 1 }),
         Object.assign(col([
-          scoreBadgeRow(17, true),
+          spacer(6),
+          scoreBadgeRow(17, true, 11),
           scoreBarRow(),
-          scoreBarLabels(9),
+          scoreBarLabels(10),
         ], 2), { flex: 1 }),
       ],
     },
@@ -417,14 +417,14 @@ export default async function (ctx) {
       type: 'stack', direction: 'row', alignItems: 'start', gap: 10,
       children: [
         Object.assign(col([
-          row([txt('AI 检测', 13, 'semibold'), spacer(), txt(aiOk + '/' + AI_SERVICES.length + ' 可用', 10, 'regular', GRAY)]),
-        ].concat(tableRows(ai, aiColor, aiVerdict, 9)), 10), { flex: 1 }),
+          row([txt('AI 检测', 14, 'semibold'), spacer(), txt(aiOk + '/' + AI_SERVICES.length + ' 可用', 10, 'regular', GRAY)]),
+        ].concat(tableRows(ai, aiColor, aiVerdict, 10)), 10), { flex: 1 }),
         Object.assign(col([
-          row([txt('流媒体', 13, 'semibold')]),
-        ].concat(tableRows(stream.slice(0, 6), streamColor, streamVerdict, 8, true, false)), 10), { flex: 1 }),
+          row([txt('流媒体', 14, 'semibold')]),
+        ].concat(tableRows(stream.slice(0, 6), streamColor, streamVerdict, 9, true, false)), 10), { flex: 1 }),
         Object.assign(col([
           row([spacer(), txt(streamOk + '/' + STREAM_SERVICES.length + ' 可看', 10, 'regular', GRAY)]),
-        ].concat(tableRows(stream.slice(6), streamColor, streamVerdict, 8, true, false)), 10), { flex: 1 }),
+        ].concat(tableRows(stream.slice(6), streamColor, streamVerdict, 9, true, false)), 10), { flex: 1 }),
       ],
     },
     { type: 'spacer', flex: 1 },
