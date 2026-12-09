@@ -294,15 +294,6 @@ export default async function (ctx) {
     txt(flag(cc) + ' ' + place, 15, 'semibold', undefined, { flex: 1, maxLines: 1, minScale: 0.8 }),
     { type: 'date', date: fetchedAt, format: 'relative', font: { size: 11 }, textColor: '#888888' },
   ]);
-  const ipRow = row([
-    txt(ipShown, 21, 'bold', undefined, { flex: 1, maxLines: 1, minScale: 0.7 }),
-    txt((asn ? asn + ' ' : '') + org, 12, 'regular', GRAY, { maxLines: 1, minScale: 0.7 }),
-  ]);
-  const typeRow = row([
-    txt(nativeLabel + ' · ' + typeLabel, 12, 'medium'),
-    spacer(),
-    txt(humanPct ? '人类流量 ' + humanPct : '', 12, 'regular', GRAY),
-  ]);
 
   // ---- 锁屏 ----
   if (family === 'accessoryCircular') {
@@ -368,29 +359,42 @@ export default async function (ctx) {
     return { type: 'widget', url: reportUrl, padding: 12, gap: 3, refreshAfter, children: mediumKids };
   }
 
-  // ---- 主屏幕大: 头部 + AI 表(左右两栏) + 流媒体表(左右两栏) + 底部 ----
+  // ---- 主屏幕大: 地点行 + 左右两栏(左: IP/ASN/类型, 右: 分数徽章+小条+刻度) + 左右两栏(左: AI 表, 右: 流媒体表) + 底部 ----
   function tableRows(items, colorFn, verdictFn, nameSize) {
     return items.map((x) => row([
       checkItem(x.name, colorFn(x.status), nameSize || 11),
       spacer(),
-      txt(verdictFn(x.status) + (x.how ? ' · ' + x.how : ''), 11, 'regular', GRAY, { maxLines: 1 }),
+      txt(verdictFn(x.status) + (x.how ? ' · ' + x.how : ''), 11, 'regular', GRAY, { maxLines: 1, minScale: 0.8 }),
     ], 4));
   }
-  function twoCol(items, colorFn, verdictFn) {
-    const half = Math.ceil(items.length / 2);
-    return {
+  const bigKids = [
+    placeRow,
+    {
       type: 'stack', direction: 'row', alignItems: 'start', gap: 12,
       children: [
-        Object.assign(col(tableRows(items.slice(0, half), colorFn, verdictFn, 11), 2), { flex: 1 }),
-        Object.assign(col(tableRows(items.slice(half), colorFn, verdictFn, 11), 2), { flex: 1 }),
+        Object.assign(col([
+          txt(ipShown, 19, 'bold', undefined, { maxLines: 1, minScale: 0.7 }),
+          txt((asn ? asn + ' ' : '') + org, 11, 'regular', GRAY, { maxLines: 1, minScale: 0.7 }),
+          txt(nativeLabel + ' · ' + typeLabel + (humanPct ? ' · 人类 ' + humanPct : ''), 11, 'medium', undefined, { maxLines: 1, minScale: 0.7 }),
+        ], 2), { flex: 1 }),
+        Object.assign(col([
+          scoreBadgeRow(17),
+          scoreBarRow(),
+          scoreBarLabels(9),
+        ], 2), { flex: 1 }),
       ],
-    };
-  }
-  const bigKids = [placeRow, scoreBadgeRow(9), scoreBarRow(), scoreBarLabels(10), ipRow, typeRow,
-    row([txt('AI 检测', 13, 'semibold'), spacer(), txt(aiOk + '/' + AI_SERVICES.length + ' 可用', 12, 'regular', GRAY)]),
-    twoCol(ai, aiColor, aiVerdict),
-    row([txt('流媒体', 13, 'semibold'), spacer(), txt(streamOk + '/' + STREAM_SERVICES.length + ' 可看', 12, 'regular', GRAY)]),
-    twoCol(stream, streamColor, streamVerdict),
+    },
+    {
+      type: 'stack', direction: 'row', alignItems: 'start', gap: 12,
+      children: [
+        Object.assign(col([
+          row([txt('AI 检测', 13, 'semibold'), spacer(), txt(aiOk + '/' + AI_SERVICES.length + ' 可用', 12, 'regular', GRAY)]),
+        ].concat(tableRows(ai, aiColor, aiVerdict, 11)), 2), { flex: 1 }),
+        Object.assign(col([
+          row([txt('流媒体', 13, 'semibold'), spacer(), txt(streamOk + '/' + STREAM_SERVICES.length + ' 可看', 12, 'regular', GRAY)]),
+        ].concat(tableRows(stream, streamColor, streamVerdict, 11)), 2), { flex: 1 }),
+      ],
+    },
     labelFooter(),
   ];
   return { type: 'widget', url: reportUrl, padding: 14, gap: 3, refreshAfter, children: bigKids };
