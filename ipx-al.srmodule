@@ -26,7 +26,7 @@ scriptings:
   - generic:
       name: "ipx-widget"
       script_url: "https://raw.githubusercontent.com/hi-home/wodechangku/main/ipx-widget.js"
-      timeout: 20
+      timeout: 30
       env:
         POLICY: ""
         IP: ""

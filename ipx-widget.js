@@ -1,9 +1,19 @@
-// ipx.al IP 健康小组件 · Egern 通用脚本 (generic)
-// 数据来源: https://ipx.al/api/report/self (当前出口) 或 /api/report/<IP>
-// 用法见同目录 README.md。无任何 key / 账号, 不记录查询。
+// ipx.al IP 健康小组件 · Egern 通用脚本 (generic) v4
+// 数据来源:
+//   报告: https://ipx.al/api/report/self (当前出口) 或 /api/report/<IP>
+//   AI 检测: 与 ipx.al/ai 网页版同款做法 — 直接请求每家 AI 服务的
+//           /cdn-cgi/trace, 读出它们看到的出口 IP 与国家, 再对照不服务地区名单
+//           (Gemini 没有 trace 接口, 用 ipinfo.io 按地区推断, 标“推断”)
+//   流媒体: 与 ipx.al/stream 网页版同款做法 — 直接请求各家 favicon 测连通
+//           (6 秒超时), 地区按国际出口推断, Crunchyroll / 巴哈姆特动画疯
+//           有出口回显接口, 读到的地区标“实测”
+// 注意: 网页版检测只能确认连通与出口地区, Netflix 完整解锁还是仅自制剧,
+//       需要在服务器上跑 bash <(curl -sL ipx.al/stream.sh) 实测, 小组件也一样。
 //
 // 环境变量 (在小组件 / 模块的 Env 里改, 全部可选):
-//   POLICY          - 走哪个策略组, 如 "美国节点" / "自动选择"; 留空 = 按 Egern 分流走(默认 final 组)
+//   POLICY          - 走哪个策略组, 如 "美国节点" / "自动选择"; 留空 = 按 Egern 分流走
+//                   (留空时每家服务按你自己的分流规则走, 不同服务可能走不同出口,
+//                    和 ipx.al 网页版在浏览器里测的结果一样)
 //   IP              - 指定查某个 IP, 如 149.7.2.120; 留空 = 查当前出口 IP
 //   MASK_IP         - "true" (默认) 遮住 IP 中间段, "false" 显示完整 IP
 //   REFRESH_MINUTES - 刷新间隔(分钟), 默认 10
@@ -20,6 +30,11 @@ export default async function (ctx) {
 
   const now = new Date();
   const refreshAfter = new Date(now.getTime() + refreshMin * 60 * 1000).toISOString();
+  const httpOpts = (timeout) => {
+    const o = { timeout };
+    if (policy) o.policy = policy;
+    return o;
+  };
 
   const COUNTRY = {
     US: '美国', CN: '中国', HK: '香港', TW: '台湾', JP: '日本', KR: '韩国',
@@ -32,10 +47,9 @@ export default async function (ctx) {
     UA: '乌克兰', IE: '爱尔兰', AT: '奥地利', BE: '比利时', CZ: '捷克',
     PT: '葡萄牙', GR: '希腊',
   };
-  // ipx 网页版 AI 栏是按地区推断的, 这里同理粗判: 以下地区四家基本都不可用
-  const AI_BLOCKED = ['CN', 'HK', 'MO', 'RU', 'BY', 'IR', 'KP', 'SY', 'CU'];
   const TYPE_LABEL = { hosting: '机房/云', residential: '家宽', mobile: '移动', corporate: '企业', unknown: '未知类型' };
   const NATIVE_LABEL = { native: '原生', broadcast: '广播', unknown: '未知' };
+  const GREEN = '#34C759', YELLOW = '#FF9500', RED = '#FF3B30', GRAY = { light: '#666666', dark: '#AAAAAA' };
 
   function flag(cc) {
     if (!cc || cc.length !== 2) return '';
@@ -63,7 +77,20 @@ export default async function (ctx) {
   function row(children, gap) {
     return { type: 'stack', direction: 'row', alignItems: 'center', gap: gap == null ? 6 : gap, children };
   }
+  function col(children, gap) {
+    return { type: 'stack', direction: 'column', alignItems: 'start', gap: gap == null ? 3 : gap, children };
+  }
   function spacer(len) { return len ? { type: 'spacer', length: len } : { type: 'spacer' }; }
+  function dot(color) {
+    return { type: 'text', text: '●', font: { size: 9, weight: 'bold' }, textColor: color };
+  }
+  // 一个带点的检测项: ●名字 (点 = 绿/黄/红)
+  function checkItem(name, color, size) {
+    return {
+      type: 'stack', direction: 'row', alignItems: 'center', gap: 3,
+      children: [dot(color), txt(name, size || 11, 'regular', undefined, { maxLines: 1, minScale: 0.7 })],
+    };
+  }
   function scorePill(score, grade) {
     return {
       type: 'stack', direction: 'row', alignItems: 'center', gap: 4,
@@ -71,63 +98,186 @@ export default async function (ctx) {
       children: [txt(score + '分', 14, 'bold', '#FFFFFF'), txt(grade || '', 12, 'medium', '#FFFFFF')],
     };
   }
-  function errWidget(msg, cached) {
-    const kids = [
-      row([{ type: 'image', src: 'sf-symbol:exclamationmark.triangle.fill', width: 16, height: 16, color: '#FF9500' },
-        txt('ipx.al 加载失败', 15, 'semibold')]),
-      txt(msg || '请检查网络 / 策略组', 12, 'regular', { light: '#666666', dark: '#AAAAAA' }),
-    ];
-    if (cached) kids.push(txt('显示上次缓存: ' + cached, 12, 'regular', { light: '#666666', dark: '#AAAAAA' }));
-    return { type: 'widget', url: 'https://ipx.al', padding: 16, gap: 6, refreshAfter, children: kids };
+  function footerRow(fetchedAt, cached) {
+    return row([
+      { type: 'date', date: fetchedAt, format: 'relative', font: { size: 11 }, textColor: '#888888' },
+      txt(label + (cached ? ' · 缓存' : ''), 11, 'regular', '#888888'),
+    ]);
   }
 
-  let data = null;
-  let fromCache = false;
+  // ---- 检测: AI (ipx.al/ai 同款) ----
+  // 每项: {name, short, status: ok|blocked|unreachable|inferred-ok|inferred-blocked|unknown, ip, loc}
+  const AI_SERVICES = [
+    { name: 'ChatGPT', short: 'GPT', url: 'https://chatgpt.com/cdn-cgi/trace', provider: 'openai' },
+    { name: 'OpenAI API', short: 'OpenAI', url: 'https://api.openai.com/cdn-cgi/trace', provider: 'openai' },
+    { name: 'Claude', short: 'Claude', url: 'https://claude.ai/cdn-cgi/trace', provider: 'anthropic' },
+    { name: 'Anthropic API', short: 'Anthropic', url: 'https://api.anthropic.com/cdn-cgi/trace', provider: 'anthropic' },
+    { name: 'Grok', short: 'Grok', url: 'https://grok.com/cdn-cgi/trace', provider: 'xai' },
+    { name: 'Perplexity', short: 'Pplx', url: 'https://www.perplexity.ai/cdn-cgi/trace', provider: 'perplexity' },
+    { name: 'Poe', short: 'Poe', url: 'https://poe.com/cdn-cgi/trace', provider: 'poe' },
+    { name: 'Gemini', short: 'Gemini', url: 'ipinfo', provider: 'google' },
+  ];
+  const AI_BLOCKED = {
+    openai: ['CN', 'HK', 'MO', 'RU', 'BY', 'IR', 'KP', 'SY', 'CU'],
+    anthropic: ['CN', 'HK', 'MO', 'RU', 'BY', 'IR', 'KP', 'SY', 'CU'],
+    xai: ['CN', 'RU', 'IR', 'KP', 'SY', 'CU'],
+    perplexity: ['CN', 'RU', 'IR', 'KP', 'SY', 'CU'],
+    poe: ['CN', 'RU', 'IR', 'KP', 'SY', 'CU'],
+    google: ['CN', 'RU', 'BY', 'IR', 'KP', 'SY', 'CU'],
+  };
+  function parseTrace(text) {
+    const o = {};
+    String(text || '').split('\n').forEach((l) => {
+      const i = l.indexOf('=');
+      if (i > 0) o[l.slice(0, i)] = l.slice(i + 1);
+    });
+    return o.ip ? o : null;
+  }
+  async function traceOne(url) {
+    try {
+      const r = await ctx.http.get(url, httpOpts(4000));
+      if (!r || r.status < 200 || r.status >= 400) return null;
+      return parseTrace(await r.text());
+    } catch (e) { return null; }
+  }
+  async function checkAI() {
+    const jobs = AI_SERVICES.map(async (s) => {
+      if (s.url === 'ipinfo') {
+        try {
+          const r = await ctx.http.get('https://ipinfo.io/json', httpOpts(4000));
+          const j = r ? await r.json() : null;
+          if (!j || !j.ip || !j.country) return { ...s, status: 'unknown' };
+          const blocked = (AI_BLOCKED[s.provider] || []).includes(j.country);
+          return { ...s, status: blocked ? 'inferred-blocked' : 'inferred-ok', ip: j.ip, loc: j.country };
+        } catch (e) { return { ...s, status: 'unknown' }; }
+      }
+      const o = await traceOne(s.url);
+      if (!o) return { ...s, status: 'unreachable' };
+      const blocked = (AI_BLOCKED[s.provider] || []).includes(o.loc);
+      return { ...s, status: blocked ? 'blocked' : 'ok', ip: o.ip, loc: o.loc };
+    });
+    return Promise.all(jobs);
+  }
+  const aiColor = (st) => (st === 'ok' ? GREEN : st === 'inferred-ok' ? YELLOW : st === 'unknown' ? YELLOW : RED);
+  const aiVerdict = (st) => (st === 'ok' ? '可' : st === 'blocked' ? '不服务地区' : st === 'unreachable' ? '连不上' : st === 'inferred-ok' ? '推断可' : st === 'inferred-blocked' ? '推断不可' : '未知');
+
+  // ---- 检测: 流媒体 (ipx.al/stream 同款) ----
+  // 每项: {name, short, status: ok|unreachable|unknown|blocked, ms, loc, how: 实测|推断}
+  // mode 'b' = 黑名单(名单内不可看), 'w' = 白名单(只有名单内可看)
+  const STREAM_SERVICES = [
+    { name: 'Netflix', short: 'Netflix', fav: 'https://www.netflix.com/favicon.ico', mode: 'b', list: ['CN', 'RU', 'KP', 'SY'] },
+    { name: 'YouTube', short: 'YouTube', fav: 'https://www.youtube.com/favicon.ico', mode: 'b', list: ['CN', 'KP', 'IR', 'TM'] },
+    { name: 'Disney+', short: 'Disney+', fav: 'https://www.disneyplus.com/favicon.ico', mode: 'w', list: ['US', 'CA', 'AU', 'NZ', 'JP', 'KR', 'TW', 'HK', 'SG', 'MY', 'TH', 'ID', 'PH', 'MX', 'BR', 'AR', 'CL', 'CO', 'PE', 'EC', 'UY', 'PY', 'BO', 'VE', 'CR', 'PA', 'GT', 'HN', 'SV', 'NI', 'DO', 'JM', 'TT', 'GB', 'IE', 'FR', 'DE', 'IT', 'ES', 'PT', 'NL', 'BE', 'LU', 'AT', 'CH', 'NO', 'SE', 'DK', 'FI', 'IS', 'PL', 'CZ', 'SK', 'HU', 'RO', 'BG', 'HR', 'SI', 'GR', 'TR', 'IL', 'ZA'] },
+    { name: 'Prime Video', short: 'Prime', fav: 'https://www.primevideo.com/favicon.ico', mode: 'b', list: ['CN', 'RU', 'BY', 'KP', 'IR', 'SY', 'CU'] },
+    { name: 'HBO Max', short: 'Max', fav: 'https://www.hbomax.com/favicon.ico', mode: 'w', list: ['US', 'GB', 'DE', 'FR', 'IT', 'ES', 'NL', 'SE', 'NO', 'DK', 'FI', 'PL', 'PT', 'TR', 'JP', 'KR', 'TW', 'HK', 'SG', 'AU', 'NZ', 'CA', 'MX', 'BR', 'AR', 'CL', 'CO', 'IN', 'ID', 'MY', 'PH', 'TH', 'VN'] },
+    { name: 'Hulu', short: 'Hulu', fav: 'https://www.hulu.com/favicon.ico', mode: 'w', list: ['US'] },
+    { name: 'Spotify', short: 'Spotify', fav: 'https://open.spotify.com/favicon.ico', mode: 'b', list: ['CN', 'RU', 'BY', 'KP', 'IR', 'SY', 'CU'] },
+    { name: 'TikTok', short: 'TikTok', fav: 'https://www.tiktok.com/favicon.ico', mode: 'b', list: ['CN', 'HK', 'IN', 'AF', 'KP'] },
+    { name: 'Crunchyroll', short: 'Crunchy', fav: 'https://www.crunchyroll.com/favicon.ico', mode: 'b', list: ['CN', 'RU', 'BY', 'KP'], trace: 'https://www.crunchyroll.com/cdn-cgi/trace' },
+    { name: '巴哈姆特动画疯', short: '巴哈', fav: 'https://ani.gamer.com.tw/favicon.ico', mode: 'w', list: ['TW'], trace: 'https://ani.gamer.com.tw/cdn-cgi/trace' },
+    { name: 'Abema', short: 'Abema', fav: 'https://abema.tv/favicon.ico', mode: 'w', list: ['JP'] },
+    { name: 'BBC iPlayer', short: 'BBC', fav: 'https://www.bbc.co.uk/favicon.ico', mode: 'w', list: ['GB'] },
+  ];
+  async function reachMs(url) {
+    const t0 = Date.now();
+    try {
+      const r = await ctx.http.get(url + '?_=' + Math.random(), httpOpts(6000));
+      if (!r) return null;
+      return Date.now() - t0;
+    } catch (e) { return null; }
+  }
+  async function checkStream(exitLoc) {
+    const jobs = STREAM_SERVICES.map(async (s) => {
+      const [ms, own] = await Promise.all([
+        reachMs(s.fav),
+        s.trace ? traceOne(s.trace) : Promise.resolve(null),
+      ]);
+      const loc = own ? own.loc : exitLoc;
+      const how = own ? '实测' : '推断';
+      if (ms == null) return { ...s, status: 'unreachable', ms: null, loc, how };
+      if (!loc) return { ...s, status: 'unknown', ms, loc, how };
+      const inArea = s.mode === 'b' ? !s.list.includes(loc) : s.list.includes(loc);
+      return { ...s, status: inArea ? 'ok' : 'blocked', ms, loc, how };
+    });
+    return Promise.all(jobs);
+  }
+  const streamColor = (st) => (st === 'ok' ? GREEN : st === 'unknown' ? YELLOW : RED);
+  const streamVerdict = (st) => (st === 'ok' ? '地区可看' : st === 'unreachable' ? '连不上' : st === 'unknown' ? '地区未知' : '不在服务地区');
+
+  // ---- 取数 ----
+  let report = null, ai = null, stream = null, fromCache = false;
   try {
     const url = fixedIp
       ? 'https://ipx.al/api/report/' + encodeURIComponent(fixedIp)
       : 'https://ipx.al/api/report/self';
-    const opts = { timeout: 15000, headers: { Accept: 'application/json' } };
-    if (policy) opts.policy = policy;
-    const resp = await ctx.http.get(url, opts);
-    if (!resp || resp.status < 200 || resp.status >= 300) throw new Error('HTTP ' + (resp && resp.status));
-    data = await resp.json();
-    if (!data || !data.ip || !data.health) throw new Error('报告为空');
-    try { ctx.storage.setJSON('ipx-last', { at: now.toISOString(), data }); } catch (e) {}
+    const [rep, aiRes, ex] = await Promise.all([
+      (async () => {
+        const r = await ctx.http.get(url, httpOpts(15000));
+        if (!r || r.status < 200 || r.status >= 300) throw new Error('HTTP ' + (r && r.status));
+        const d = await r.json();
+        if (!d || !d.ip || !d.health) throw new Error('报告为空');
+        return d;
+      })(),
+      checkAI(),
+      traceOne('https://www.cloudflare.com/cdn-cgi/trace'),
+    ]);
+    report = rep;
+    ai = aiRes;
+    const exitLoc = (ex && ex.loc) || (rep.location && rep.location.country) || null;
+    stream = await checkStream(exitLoc);
+    try { ctx.storage.setJSON('ipx-full', { at: now.toISOString(), report, ai, stream }); } catch (e) {}
   } catch (e) {
     try {
-      const last = ctx.storage.getJSON('ipx-last');
-      if (last && last.data) { data = last.data; fromCache = true; }
+      const last = ctx.storage.getJSON('ipx-full');
+      if (last && last.report) { report = last.report; ai = last.ai || []; stream = last.stream || []; fromCache = true; }
     } catch (e2) {}
-    if (!data) return errWidget(String((e && e.message) || e).slice(0, 60), null);
+    if (!report) {
+      return {
+        type: 'widget', url: 'https://ipx.al', padding: 16, gap: 6, refreshAfter,
+        children: [
+          row([{ type: 'image', src: 'sf-symbol:exclamationmark.triangle.fill', width: 16, height: 16, color: '#FF9500' },
+            txt('ipx.al 加载失败', 15, 'semibold')]),
+          txt(String((e && e.message) || e).slice(0, 60), 12, 'regular', GRAY),
+        ],
+      };
+    }
   }
 
-  const h = data.health || {};
+  const h = report.health || {};
   const score = typeof h.score === 'number' ? h.score : 0;
   const grade = h.grade || '';
-  const loc = data.location || {};
+  const loc = report.location || {};
   const cc = loc.country || '';
   const city = loc.city || '';
   const place = (COUNTRY[cc] || cc || '未知地区') + (city ? ' · ' + city : '');
-  const ipShown = mask(data.ip);
-  const reportUrl = 'https://ipx.al/' + data.ip;
-  const asn = data.asn ? 'AS' + data.asn : '';
-  const org = (data.org || '').split(' - ')[0];
-  const typeLabel = TYPE_LABEL[(data.type && data.type.verdict) || 'unknown'] || '未知类型';
-  const nativeLabel = NATIVE_LABEL[(data.native && data.native.verdict) || 'unknown'] || '';
-  const humanPct = data.network && typeof data.network.humanPct === 'number' ? data.network.humanPct + '%' : null;
-  const aiOk = !AI_BLOCKED.includes(cc);
-  const aiText = ['ChatGPT', 'Claude', 'Grok', 'Perplexity'].map((n) => n + (aiOk ? ' ✓' : ' ✗')).join('  ');
-  const items = Array.isArray(h.items) ? h.items : [];
-  const deductions = items
-    .filter((it) => (it.pts || 0) < 0 || /命中|标记|发现|不足|广播|机房/.test(it.label || ''))
-    .slice(0, 3);
-  const dnsblItem = items.find((it) => /DNSBL/.test(it.label || ''));
-  const dnsblListed = data.dnsbl && Array.isArray(data.dnsbl.list)
-    ? data.dnsbl.list.filter((x) => x.status === 'listed').map((x) => x.name) : [];
-  const fetchedAt = data.generatedAt || now.toISOString();
+  const ipShown = mask(report.ip);
+  const reportUrl = 'https://ipx.al/' + report.ip;
+  const asn = report.asn ? 'AS' + report.asn : '';
+  const org = (report.org || '').split(' - ')[0];
+  const typeLabel = TYPE_LABEL[(report.type && report.type.verdict) || 'unknown'] || '未知类型';
+  const nativeLabel = NATIVE_LABEL[(report.native && report.native.verdict) || 'unknown'] || '';
+  const humanPct = report.network && typeof report.network.humanPct === 'number' ? report.network.humanPct + '%' : null;
+  const fetchedAt = report.generatedAt || now.toISOString();
+  const aiOk = (ai || []).filter((x) => x.status === 'ok' || x.status === 'inferred-ok').length;
+  const streamOk = (stream || []).filter((x) => x.status === 'ok').length;
 
-  // ---- 锁屏 / 小尺寸 ----
+  const headerKids = [
+    row([
+      txt(flag(cc) + ' ' + place, 15, 'semibold', undefined, { flex: 1, maxLines: 1, minScale: 0.8 }),
+      scorePill(score, grade),
+    ]),
+    row([
+      txt(ipShown, 21, 'bold', undefined, { flex: 1, maxLines: 1, minScale: 0.7 }),
+      txt((asn ? asn + ' ' : '') + org, 12, 'regular', GRAY, { maxLines: 1, minScale: 0.7 }),
+    ]),
+    row([
+      txt(nativeLabel + ' · ' + typeLabel, 12, 'medium'),
+      spacer(),
+      txt(humanPct ? '人类流量 ' + humanPct : '', 12, 'regular', GRAY),
+    ]),
+  ];
+
+  // ---- 锁屏 ----
   if (family === 'accessoryCircular') {
     return { type: 'widget', url: reportUrl, children: [txt(String(score), 22, 'bold', scoreColor(score))] };
   }
@@ -139,12 +289,16 @@ export default async function (ctx) {
       type: 'widget', url: reportUrl, padding: 12, gap: 2, refreshAfter,
       children: [
         row([txt(flag(cc) + ' ' + place, 14, 'semibold', undefined, { flex: 1, maxLines: 1 }), txt(score + '分', 14, 'bold', scoreColor(score))]),
-        row([txt(ipShown, 12, 'regular', { light: '#666666', dark: '#AAAAAA' }, { flex: 1, maxLines: 1 }), txt(label, 11, 'regular', '#888888')]),
+        row([txt(ipShown, 12, 'regular', GRAY, { flex: 1, maxLines: 1 }), txt(label, 11, 'regular', '#888888')]),
+        row([txt('AI ' + aiOk + '/' + AI_SERVICES.length, 11, 'semibold', aiOk >= 7 ? GREEN : aiOk >= 4 ? YELLOW : RED),
+          txt('流媒体 ' + streamOk + '/' + STREAM_SERVICES.length, 11, 'semibold', streamOk >= 6 ? GREEN : streamOk >= 3 ? YELLOW : RED),
+          spacer(),
+          checkItem('可', GREEN, 10), checkItem('未知', YELLOW, 10), checkItem('不可', RED, 10)]),
       ],
     };
   }
 
-  // ---- 主屏幕小 (systemSmall) ----
+  // ---- 主屏幕小: 分数 + IP + 两项计数 ----
   if (family === 'systemSmall') {
     return {
       type: 'widget', url: reportUrl, padding: 14, gap: 4, refreshAfter,
@@ -152,67 +306,51 @@ export default async function (ctx) {
         txt(flag(cc) + ' ' + (COUNTRY[cc] || cc), 13, 'semibold', undefined, { maxLines: 1 }),
         txt(String(score), 34, 'bold', scoreColor(score)),
         txt(grade + ' · ' + typeLabel, 12, 'medium'),
-        txt(ipShown, 12, 'regular', { light: '#666666', dark: '#AAAAAA' }, { maxLines: 1, minScale: 0.7 }),
-        txt('AI ' + (aiOk ? '4/4 ✓' : '0/4 ✗'), 12, 'semibold', aiOk ? '#34C759' : '#FF3B30'),
+        txt(ipShown, 12, 'regular', GRAY, { maxLines: 1, minScale: 0.7 }),
+        txt('AI ' + aiOk + '/' + AI_SERVICES.length + '  ·  流媒体 ' + streamOk + '/' + STREAM_SERVICES.length, 12, 'semibold', undefined, { maxLines: 1, minScale: 0.8 }),
         spacer(),
-        row([
-          { type: 'date', date: fetchedAt, format: 'relative', font: { size: 11 }, textColor: '#888888' },
-          txt(label, 11, 'regular', '#888888'),
-        ]),
+        footerRow(fetchedAt, fromCache),
       ],
     };
   }
 
-  // ---- 主屏幕中 (systemMedium, 默认, 对照你截图的上半卡) ----
-  const medium = {
-    type: 'widget', url: reportUrl, padding: 14, gap: 5, refreshAfter,
-    children: [
-      row([
-        txt(flag(cc) + ' ' + place, 15, 'semibold', undefined, { flex: 1, maxLines: 1, minScale: 0.8 }),
-        scorePill(score, grade),
-      ]),
-      row([
-        txt(ipShown, 21, 'bold', undefined, { flex: 1, maxLines: 1, minScale: 0.7 }),
-        txt((asn ? asn + ' ' : '') + org, 12, 'regular', { light: '#666666', dark: '#AAAAAA' }, { maxLines: 1, minScale: 0.7 }),
-      ]),
-      row([
-        txt(nativeLabel + ' · ' + typeLabel, 12, 'medium'),
-        spacer(),
-        txt(humanPct ? '人类流量 ' + humanPct : '', 12, 'regular', { light: '#666666', dark: '#AAAAAA' }),
-      ]),
-      txt(aiText, 12, 'semibold', aiOk ? '#34C759' : '#FF3B30', { maxLines: 1, minScale: 0.8 }),
-      txt(
-        (dnsblItem ? dnsblItem.label : 'DNSBL 未命中') +
-        (dnsblListed.length ? ' (' + dnsblListed.join(', ') + ')' : '') +
-        (deductions.length ? ' · ' + deductions[0].label : ''),
-        11, 'regular', { light: '#666666', dark: '#AAAAAA' }, { maxLines: 1, minScale: 0.7 }),
-      row([
-        { type: 'date', date: fetchedAt, format: 'relative', font: { size: 11 }, textColor: '#888888' },
-        txt(label + (fromCache ? ' · 缓存' : ''), 11, 'regular', '#888888'),
-      ]),
-    ],
-  };
-  if (family !== 'systemLarge' && family !== 'systemExtraLarge') return medium;
-
-  // ---- 主屏幕大 (systemLarge): 中尺寸 + 扣分明细 + 风险分类 ----
-  const bigKids = medium.children.slice(0, 5);
-  bigKids.push({ type: 'spacer', length: 4 });
-  bigKids.push(txt('扣分明细', 13, 'semibold'));
-  const showItems = items.slice(0, 6);
-  if (!showItems.length) bigKids.push(txt('无扣分项', 12, 'regular', { light: '#666666', dark: '#AAAAAA' }));
-  showItems.forEach((it) => {
-    bigKids.push(row([
-      txt((it.pts < 0 ? '−' + -it.pts + '  ' : '') + (it.label || ''), 12, 'regular', undefined, { flex: 1, maxLines: 1, minScale: 0.8 }),
-      txt(it.src || '', 11, 'regular', { light: '#666666', dark: '#AAAAAA' }),
-    ], 4));
-  });
-  if (Array.isArray(data.categories)) {
-    const hits = data.categories.filter((c) => c.hits > 0).map((c) => c.label + ' ' + c.hits);
-    if (hits.length) bigKids.push(txt('风险: ' + hits.join(' · '), 12, 'regular', '#FF9500', { maxLines: 1 }));
+  // ---- 主屏幕中: 头部 + AI 点点(1 行) + 流媒体点点(2 行) + 底部 ----
+  const mediumKids = headerKids.concat([
+    row([txt('AI', 10, 'semibold', GRAY)].concat(ai.map((x) => checkItem(x.short === 'Anthropic' ? 'Anth.' : x.short, aiColor(x.status), 10))), 7),
+    row([txt('流媒体', 10, 'semibold', GRAY)].concat(stream.slice(0, 6).map((x) => checkItem(x.short, streamColor(x.status), 10))), 7),
+    row(stream.slice(6).map((x) => checkItem(x.short, streamColor(x.status), 10)), 7),
+    footerRow(fetchedAt, fromCache),
+  ]);
+  if (family !== 'systemLarge' && family !== 'systemExtraLarge') {
+    return { type: 'widget', url: reportUrl, padding: 14, gap: 4, refreshAfter, children: mediumKids };
   }
-  bigKids.push(row([
-    { type: 'date', date: fetchedAt, format: 'relative', font: { size: 11 }, textColor: '#888888' },
-    txt(label + (fromCache ? ' · 缓存' : ''), 11, 'regular', '#888888'),
-  ]));
-  return { type: 'widget', url: reportUrl, padding: 16, gap: 5, refreshAfter, children: bigKids };
+
+  // ---- 主屏幕大: 头部 + AI 表(左右两栏) + 流媒体表(左右两栏) + 底部 ----
+  function tableRows(items, colorFn, verdictFn, nameSize) {
+    return items.map((x) => row([
+      checkItem(x.name, colorFn(x.status), nameSize || 12),
+      spacer(),
+      txt(verdictFn(x.status) + (x.how ? ' · ' + x.how : ''), 11, 'regular', GRAY, { maxLines: 1 }),
+    ], 4));
+  }
+  function twoCol(items, colorFn, verdictFn) {
+    const half = Math.ceil(items.length / 2);
+    return {
+      type: 'stack', direction: 'row', alignItems: 'start', gap: 12,
+      children: [
+        Object.assign(col(tableRows(items.slice(0, half), colorFn, verdictFn), 3), { flex: 1 }),
+        Object.assign(col(tableRows(items.slice(half), colorFn, verdictFn), 3), { flex: 1 }),
+      ],
+    };
+  }
+  const bigKids = headerKids.concat([
+    { type: 'spacer', length: 2 },
+    row([txt('AI 检测', 13, 'semibold'), spacer(), txt(aiOk + '/' + AI_SERVICES.length + ' 可用', 12, 'regular', GRAY)]),
+    twoCol(ai, aiColor, aiVerdict),
+    { type: 'spacer', length: 2 },
+    row([txt('流媒体', 13, 'semibold'), spacer(), txt(streamOk + '/' + STREAM_SERVICES.length + ' 可看', 12, 'regular', GRAY)]),
+    twoCol(stream, streamColor, streamVerdict),
+    footerRow(fetchedAt, fromCache),
+  ]);
+  return { type: 'widget', url: reportUrl, padding: 16, gap: 4, refreshAfter, children: bigKids };
 }
