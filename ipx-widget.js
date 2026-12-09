@@ -1,4 +1,4 @@
-// ipx.al IP 健康小组件 · Egern 通用脚本 (generic) v12
+// ipx.al IP 健康小组件 · Egern 通用脚本 (generic) v13
 // 数据来源:
 //   报告: https://ipx.al/api/report/self (当前出口) 或 /api/report/<IP>
 //   AI 检测: 与 ipx.al/ai 网页版同款做法 — 直接请求每家 AI 服务的
@@ -417,14 +417,14 @@ export default async function (ctx) {
       type: 'stack', direction: 'row', alignItems: 'start', gap: 10,
       children: [
         Object.assign(col([
-          row([txt('AI 检测', 14, 'semibold'), spacer(), txt(aiOk + '/' + AI_SERVICES.length + ' 可用', 10, 'regular', GRAY)]),
-        ].concat(tableRows(ai, aiColor, aiVerdict, 10)), 10), { flex: 1 }),
+          row([txt('AI 检测', 15, 'semibold'), spacer(), txt(aiOk + '/' + AI_SERVICES.length + ' 可用', 10, 'regular', GRAY)]),
+        ].concat(tableRows(ai, aiColor, aiVerdict, 11)), 12), { flex: 1 }),
         Object.assign(col([
-          row([txt('流媒体', 14, 'semibold')]),
-        ].concat(tableRows(stream.slice(0, 6), streamColor, streamVerdict, 9, true, false)), 10), { flex: 1 }),
+          row([txt('流媒体', 15, 'semibold')]),
+        ].concat(tableRows(stream.slice(0, 6), streamColor, streamVerdict, 10, true, false)), 12), { flex: 1 }),
         Object.assign(col([
           row([spacer(), txt(streamOk + '/' + STREAM_SERVICES.length + ' 可看', 10, 'regular', GRAY)]),
-        ].concat(tableRows(stream.slice(6), streamColor, streamVerdict, 9, true, false)), 10), { flex: 1 }),
+        ].concat(tableRows(stream.slice(6), streamColor, streamVerdict, 10, true, false)), 12), { flex: 1 }),
       ],
     },
     { type: 'spacer', flex: 1 },
