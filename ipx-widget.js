@@ -376,10 +376,10 @@ export default async function (ctx) {
     return { type: 'widget', url: reportUrl, padding: 12, gap: 3, refreshAfter, children: mediumKids };
   }
 
-  // ---- 主屏幕大: 地点行(IPX 放右上角, 省掉底部一行) + 左右两栏(左: IP/ASN/类型一行, 右: 分数徽章+▼+小条+刻度) + 左右两栏(左: AI 表, 右: 流媒体表) ----
-  function tableRows(items, colorFn, verdictFn, nameSize) {
+  // ---- 主屏幕大: 地点行(IPX 放右上角, 省掉底部一行) + 左右两栏(左: IP/ASN/类型一行, 右: 分数徽章+▼+小条+刻度) + 三栏表(左: AI 表, 中/右: 流媒体表分两栏, 这样 12 家不用截掉) ----
+  function tableRows(items, colorFn, verdictFn, nameSize, useShort) {
     return items.map((x) => row([
-      checkItem(x.name, colorFn(x.status), nameSize || 9),
+      checkItem(useShort ? x.short : x.name, colorFn(x.status), nameSize || 9),
       spacer(),
       txt(verdictFn(x.status) + (x.how ? ' · ' + x.how : ''), 9, 'regular', GRAY, { maxLines: 1, minScale: 0.8 }),
     ], 4));
@@ -395,7 +395,7 @@ export default async function (ctx) {
       children: [
         Object.assign(col([
           txt(ipShown, 16, 'bold', undefined, { maxLines: 1, minScale: 0.7 }),
-          txt((asn ? asn + ' ' : '') + org + ' · ' + nativeLabel + ' · ' + typeLabel + (humanPct ? ' · 人类 ' + humanPct : ''), 10, 'medium', undefined, { maxLines: 1, minScale: 0.7 }),
+          txt((asn ? asn + ' ' : '') + nativeLabel + ' · ' + typeLabel + (humanPct ? ' · 人类 ' + humanPct : ''), 10, 'medium', undefined, { maxLines: 1, minScale: 0.7 }),
         ], 2), { flex: 1 }),
         Object.assign(col([
           scoreBadgeRow(17, true),
@@ -405,16 +405,19 @@ export default async function (ctx) {
       ],
     },
     {
-      type: 'stack', direction: 'row', alignItems: 'start', gap: 12,
+      type: 'stack', direction: 'row', alignItems: 'start', gap: 10,
       children: [
         Object.assign(col([
           row([txt('AI 检测', 11, 'semibold'), spacer(), txt(aiOk + '/' + AI_SERVICES.length + ' 可用', 10, 'regular', GRAY)]),
         ].concat(tableRows(ai, aiColor, aiVerdict, 9)), 0), { flex: 1 }),
         Object.assign(col([
-          row([txt('流媒体', 11, 'semibold'), spacer(), txt(streamOk + '/' + STREAM_SERVICES.length + ' 可看', 10, 'regular', GRAY)]),
-        ].concat(tableRows(stream, streamColor, streamVerdict, 9)), 0), { flex: 1 }),
+          row([txt('流媒体', 11, 'semibold')]),
+        ].concat(tableRows(stream.slice(0, 6), streamColor, streamVerdict, 9, true)), 0), { flex: 1 }),
+        Object.assign(col([
+          row([spacer(), txt(streamOk + '/' + STREAM_SERVICES.length + ' 可看', 10, 'regular', GRAY)]),
+        ].concat(tableRows(stream.slice(6), streamColor, streamVerdict, 9, true)), 0), { flex: 1 }),
       ],
     },
   ];
-  return { type: 'widget', url: reportUrl, padding: 10, gap: 1, refreshAfter, children: bigKids };
+  return { type: 'widget', url: reportUrl, padding: 8, gap: 1, refreshAfter, children: bigKids };
 }
