@@ -1,4 +1,4 @@
-// ipx.al IP 健康小组件 · Egern 通用脚本 (generic) v8
+// ipx.al IP 健康小组件 · Egern 通用脚本 (generic) v10
 // 数据来源:
 //   报告: https://ipx.al/api/report/self (当前出口) 或 /api/report/<IP>
 //   AI 检测: 与 ipx.al/ai 网页版同款做法 — 直接请求每家 AI 服务的
@@ -81,15 +81,25 @@ export default async function (ctx) {
     return { type: 'stack', direction: 'column', alignItems: 'start', gap: gap == null ? 3 : gap, children };
   }
   function spacer(len) { return len ? { type: 'spacer', length: len } : { type: 'spacer' }; }
-  function dot(color) {
-    return { type: 'text', text: '●', font: { size: 9, weight: 'bold' }, textColor: color };
+  function dot(color, size) {
+    return { type: 'text', text: '●', font: { size: size || 9, weight: 'bold' }, textColor: color };
   }
   // 一个带点的检测项: ●名字 (点 = 绿/黄/红)
   function checkItem(name, color, size) {
     return {
       type: 'stack', direction: 'row', alignItems: 'center', gap: 3,
-      children: [dot(color), txt(name, size || 11, 'regular', undefined, { maxLines: 1, minScale: 0.7 })],
+      children: [dot(color, size || 9), txt(name, size || 11, 'regular', undefined, { maxLines: 1, minScale: 0.7 })],
     };
+  }
+  // 相对时间文字 (不用 date 元素, 避免它在某些渲染里占一整块高度): "16秒" / "3分钟" / "2小时"
+  function relTime(iso) {
+    const s = Math.max(0, Math.floor((now - new Date(iso)) / 1000));
+    if (s < 60) return s + '秒';
+    const m = Math.floor(s / 60);
+    if (m < 60) return m + '分钟';
+    const h = Math.floor(m / 60);
+    if (h < 24) return h + '小时';
+    return Math.floor(h / 24) + '天';
   }
   // ---- 健康分条 (图一的刻度 + 你刚发那张图的样式: 分数徽章浮在条上方, 落在分数对应的位置, 下面是刻度)
   // D 0-30 红 / C 30-50 橙 / B 50-70 黄 / A 70-85 浅绿 / A+ 85-100 深绿 (分数越高越绿, 和风险条方向反过来)
@@ -386,16 +396,15 @@ export default async function (ctx) {
   }
   const bigKids = [
     row([
-      txt(flag(cc) + ' ' + place, 13, 'semibold', undefined, { flex: 1, maxLines: 1, minScale: 0.8 }),
-      { type: 'date', date: fetchedAt, format: 'relative', font: { size: 10 }, textColor: '#888888' },
-      txt(' · ' + label + (fromCache ? ' · 缓存' : ''), 10, 'regular', '#888888'),
+      txt(flag(cc) + ' ' + place, 12, 'semibold', undefined, { flex: 1, maxLines: 1, minScale: 0.8 }),
+      txt(relTime(fetchedAt) + ' · ' + label + (fromCache ? ' · 缓存' : ''), 10, 'regular', '#888888'),
     ]),
     {
       type: 'stack', direction: 'row', alignItems: 'start', gap: 12,
       children: [
         Object.assign(col([
-          txt(ipShown, 16, 'bold', undefined, { maxLines: 1, minScale: 0.7 }),
-          txt((asn ? asn + ' ' : '') + nativeLabel + ' · ' + typeLabel + (humanPct ? ' · 人类 ' + humanPct : ''), 10, 'medium', undefined, { maxLines: 1, minScale: 0.7 }),
+          txt(ipShown, 15, 'bold', undefined, { maxLines: 1, minScale: 0.7 }),
+          txt((asn ? asn + ' ' : '') + nativeLabel + ' · ' + typeLabel + (humanPct ? ' · 人类 ' + humanPct : ''), 9, 'medium', undefined, { maxLines: 1, minScale: 0.7 }),
         ], 2), { flex: 1 }),
         Object.assign(col([
           scoreBadgeRow(17, true),
@@ -408,16 +417,16 @@ export default async function (ctx) {
       type: 'stack', direction: 'row', alignItems: 'start', gap: 10,
       children: [
         Object.assign(col([
-          row([txt('AI 检测', 11, 'semibold'), spacer(), txt(aiOk + '/' + AI_SERVICES.length + ' 可用', 10, 'regular', GRAY)]),
-        ].concat(tableRows(ai, aiColor, aiVerdict, 9)), 0), { flex: 1 }),
+          row([txt('AI 检测', 12, 'semibold'), spacer(), txt(aiOk + '/' + AI_SERVICES.length + ' 可用', 10, 'regular', GRAY)]),
+        ].concat(tableRows(ai, aiColor, aiVerdict, 9)), 2), { flex: 1 }),
         Object.assign(col([
-          row([txt('流媒体', 11, 'semibold')]),
-        ].concat(tableRows(stream.slice(0, 6), streamColor, streamVerdict, 9, true)), 0), { flex: 1 }),
+          row([txt('流媒体', 12, 'semibold')]),
+        ].concat(tableRows(stream.slice(0, 6), streamColor, streamVerdict, 8, true)), 2), { flex: 1 }),
         Object.assign(col([
           row([spacer(), txt(streamOk + '/' + STREAM_SERVICES.length + ' 可看', 10, 'regular', GRAY)]),
-        ].concat(tableRows(stream.slice(6), streamColor, streamVerdict, 9, true)), 0), { flex: 1 }),
+        ].concat(tableRows(stream.slice(6), streamColor, streamVerdict, 8, true)), 2), { flex: 1 }),
       ],
     },
   ];
-  return { type: 'widget', url: reportUrl, padding: 8, gap: 1, refreshAfter, children: bigKids };
+  return { type: 'widget', url: reportUrl, padding: 10, gap: 2, refreshAfter, children: bigKids };
 }
