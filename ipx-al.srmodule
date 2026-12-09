@@ -3,6 +3,8 @@ description: "在 Egern 主屏幕 / 锁屏小组件里显示当前出口 IP 的 
 author: "Muse for Candy"
 homepage: "https://ipx.al"
 icon: "shield.checkered"
+# 模块和脚本默认 24 小时才检查一次更新, 改成 1 小时, 以后改版不用等一天
+update_interval: 3600
 env_schema:
   POLICY:
     name: 检测策略
@@ -27,6 +29,7 @@ scriptings:
       name: "ipx-widget"
       script_url: "https://raw.githubusercontent.com/hi-home/wodechangku/main/ipx-widget.js"
       timeout: 30
+      update_interval: 3600
       env:
         POLICY: ""
         IP: ""
