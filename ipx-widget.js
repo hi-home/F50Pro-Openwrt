@@ -1,4 +1,4 @@
-// ipx.al IP 健康小组件 · Egern 通用脚本 (generic) v15
+// ipx.al IP 健康小组件 · Egern 通用脚本 (generic) v16
 // 数据来源:
 //   报告: https://ipx.al/api/report/self (当前出口) 或 /api/report/<IP>
 //   AI 检测: 与 ipx.al/ai 网页版同款做法 — 直接请求每家 AI 服务的
@@ -99,10 +99,10 @@ export default async function (ctx) {
     };
   }
   // 更新时间用 date 元素 (format:'relative'), iOS 会每秒刷新一次 ("16秒" 会一直跳); v10 曾换成算好的静态文字, 结果不跳了, v12 换回来 (已证实 date 元素不是顶部空档的原因)
-  // ---- 健康分条 (图一的刻度 + 你刚发那张图的样式: 分数徽章浮在条上方, 落在分数对应的位置, 下面是刻度)
-  // D 0-30 红 / C 30-50 橙 / B 50-70 黄 / A 70-85 浅绿 / A+ 85-100 深绿 (分数越高越绿, 和风险条方向反过来)
-  const SCORE_SEGS = [[0, 30, '#FF3B30'], [30, 50, '#FF9500'], [50, 70, '#FFCC00'], [70, 85, '#30D158'], [85, 100, '#34C759']];
-  const SCORE_SEG_LABELS = ['D', 'C 30', 'B 50', 'A 70', 'A+ 85'];
+  // ---- 健康分条 (ipx.al 网页版 .band 的原色: D #ff6961 / C #ff9f45 / B #ffcc33 / A #7ad67a 浅绿 / A+ #2fb565; A 是浅绿, 不是饱和绿)
+  // D 0-30 / C 30-50 / B 50-70 / A 70-85 / A+ 85-100 (分数越高越绿, 和风险条方向反过来)
+  const SCORE_SEGS = [[0, 30, '#ff6961'], [30, 50, '#ff9f45'], [50, 70, '#ffcc33'], [70, 85, '#7ad67a'], [85, 100, '#2fb565']];
+  const SCORE_SEG_LABELS = ['D', 'C30', 'B50', 'A70', 'A+85'];
   function barPiece(color, w) {
     return { type: 'stack', direction: 'column', alignItems: 'center', flex: w, height: 6, backgroundColor: color, borderRadius: 3, children: [txt(' ', 1, 'regular', color)] };
   }
@@ -390,7 +390,7 @@ export default async function (ctx) {
     return { type: 'widget', url: reportUrl, padding: 12, gap: 3, refreshAfter, children: mediumKids };
   }
 
-  // ---- 主屏幕大: 地点行(更新时间是 date 元素, 每秒会跳 · IPX) + 左右两栏(左: IP/ASN/类型/风险行, 右: 下移对齐的分数徽章+▼+小条+刻度) + 三栏表(左: AI 表, 中/右: 流媒体表分两栏) + 底部空白顶上去 ----
+  // ---- 主屏幕大: 地点行(更新时间 · IPX) + 左右两栏(左: IP/ASN/类型/风险行, 右: 下移对齐的分数徽章+▼+小条+刻度) + 三栏表(表头一行 + 数据三栏, 行对齐) + 底部空白顶上去 ----
   function tableRows(items, colorFn, verdictFn, nameSize, useShort, showHow) {
     return items.map((x) => row([
       checkItem(useShort ? x.short : x.name, colorFn(x.status), nameSize || 9),
@@ -416,24 +416,26 @@ export default async function (ctx) {
           spacer(6),
           scoreBadgeRow(17, true, 11),
           scoreBarRow(),
-          scoreBarLabels(10),
+          scoreBarLabels(9),
         ], 2), { flex: 1 }),
       ],
     },
-    {
-      type: 'stack', direction: 'row', alignItems: 'start', gap: 10,
-      children: [
-        Object.assign(col([
-          row([txt('AI 检测', 14, 'semibold', undefined, { maxLines: 1, minScale: 0.8 }), spacer(), txt(aiOk + '/' + AI_SERVICES.length + ' 可用', 10, 'regular', GRAY, { maxLines: 1, minScale: 0.8 })]),
-        ].concat(tableRows(ai, aiColor, aiVerdict, 11)), 12), { flex: 1 }),
-        Object.assign(col([
-          row([txt('流媒体', 15, 'semibold', undefined, { maxLines: 1, minScale: 0.8 })]),
-        ].concat(tableRows(stream.slice(0, 6), streamColor, streamVerdict, 10, true, false)), 16), { flex: 1 }),
-        Object.assign(col([
-          row([spacer(), txt(streamOk + '/' + STREAM_SERVICES.length + ' 可看', 10, 'regular', GRAY, { maxLines: 1, minScale: 0.8 })]),
-        ].concat(tableRows(stream.slice(6), streamColor, streamVerdict, 10, true, false)), 16), { flex: 1 }),
-      ],
-    },
+    // 表头和数据分开两行: 表头三个标题各占一栏(和下面三栏同宽同间距), 数据三栏从同一高度起、同一行距, 这样三栏的行上下对齐, 不会越往下越错开
+    col([
+      row([
+        Object.assign(row([txt('AI 检测', 14, 'semibold', undefined, { maxLines: 1, minScale: 0.8 }), spacer(), txt(aiOk + '/' + AI_SERVICES.length + ' 可用', 10, 'regular', GRAY, { maxLines: 1, minScale: 0.8 })]), { flex: 1 }),
+        Object.assign(txt('流媒体', 15, 'semibold', undefined, { flex: 1, maxLines: 1, minScale: 0.8 }), { flex: 1 }),
+        Object.assign(row([spacer(), txt(streamOk + '/' + STREAM_SERVICES.length + ' 可看', 10, 'regular', GRAY, { maxLines: 1, minScale: 0.8 })]), { flex: 1 }),
+      ], 10),
+      {
+        type: 'stack', direction: 'row', alignItems: 'start', gap: 10,
+        children: [
+          Object.assign(col(tableRows(ai, aiColor, aiVerdict, 11), 12), { flex: 1 }),
+          Object.assign(col(tableRows(stream.slice(0, 6), streamColor, streamVerdict, 10, true, false), 12), { flex: 1 }),
+          Object.assign(col(tableRows(stream.slice(6), streamColor, streamVerdict, 10, true, false), 12), { flex: 1 }),
+        ],
+      },
+    ], 6),
     { type: 'spacer', flex: 1 },
   ];
   return { type: 'widget', url: reportUrl, padding: 16, gap: 8, refreshAfter, children: bigKids };
