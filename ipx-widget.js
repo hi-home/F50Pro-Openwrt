@@ -1,4 +1,4 @@
-// ipx.al IP 健康小组件 · Egern 通用脚本 (generic) v27
+// ipx.al IP 健康小组件 · Egern 通用脚本 (generic) v28
 // 数据来源:
 //   报告: https://ipx.al/api/report/self (当前出口) 或 /api/report/<IP>
 //   AI 检测: 与 ipx.al/ai 网页版同款做法 — 直接请求每家 AI 服务的
@@ -424,13 +424,13 @@ export default async function (ctx) {
       children: [txt(text, size, 'regular', color, { maxLines: 1, minScale: 0.8 })],
     };
   }
-  // 服务名前的小图标 (官网 favicon) + 名字; 图标 14x14, 名字可缩到 0.7
+  // 服务名前的小图标 (官网 favicon) + 名字; 名字不缩放 (minScale 1), 否则长名字 (Perplexity) 会缩得比短名字小, 看起来粗细不一
   function serviceLabel(x, size, useShort) {
     return {
       type: 'stack', direction: 'row', alignItems: 'center', gap: 4,
       children: [
         { type: 'image', src: ICONS[x.icon] || '', width: 12, height: 12, resizeMode: 'contain', borderRadius: 3 },
-        txt(useShort ? x.short : x.name, size, 'regular', undefined, { maxLines: 1, minScale: 0.7 }),
+        txt(useShort ? x.short : x.name, size, 'regular', undefined, { maxLines: 1, minScale: 1 }),
       ],
     };
   }
