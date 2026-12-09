@@ -1,4 +1,4 @@
-// ipx.al IP 健康小组件 · Egern 通用脚本 (generic) v14
+// ipx.al IP 健康小组件 · Egern 通用脚本 (generic) v15
 // 数据来源:
 //   报告: https://ipx.al/api/report/self (当前出口) 或 /api/report/<IP>
 //   AI 检测: 与 ipx.al/ai 网页版同款做法 — 直接请求每家 AI 服务的
@@ -83,6 +83,13 @@ export default async function (ctx) {
   function spacer(len) { return len ? { type: 'spacer', length: len } : { type: 'spacer' }; }
   function dot(color, size) {
     return { type: 'text', text: '●', font: { size: size || 9, weight: 'bold' }, textColor: color };
+  }
+  // 上次更新时间 "12-09 19:14" (本地时间, 静态文字, 只在小组件刷新时变, 不每秒跳)
+  function fmtUpdate(iso) {
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    const p = (n) => String(n).padStart(2, '0');
+    return p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
   }
   // 一个带点的检测项: ●名字 (点 = 绿/黄/红)
   function checkItem(name, color, size) {
@@ -394,9 +401,9 @@ export default async function (ctx) {
   const bigKids = [
     row([
       txt(flag(cc) + ' ' + place, 14, 'semibold', undefined, { flex: 1, maxLines: 1, minScale: 0.8 }),
-      { type: 'date', date: fetchedAt, format: 'relative', font: { size: 10 }, textColor: '#888888' },
-      txt(' · ' + label + (fromCache ? ' · 缓存' : ''), 10, 'regular', '#888888'),
-    ]),
+      dot('#FF9500', 10),
+      txt('更新 ' + fmtUpdate(fetchedAt) + ' · ' + label + (fromCache ? ' · 缓存' : ''), 10, 'regular', '#888888'),
+    ], 4),
     {
       type: 'stack', direction: 'row', alignItems: 'start', gap: 12,
       children: [
@@ -421,10 +428,10 @@ export default async function (ctx) {
         ].concat(tableRows(ai, aiColor, aiVerdict, 11)), 12), { flex: 1 }),
         Object.assign(col([
           row([txt('流媒体', 15, 'semibold', undefined, { maxLines: 1, minScale: 0.8 })]),
-        ].concat(tableRows(stream.slice(0, 6), streamColor, streamVerdict, 11, true, false)), 20), { flex: 1 }),
+        ].concat(tableRows(stream.slice(0, 6), streamColor, streamVerdict, 10, true, false)), 16), { flex: 1 }),
         Object.assign(col([
           row([spacer(), txt(streamOk + '/' + STREAM_SERVICES.length + ' 可看', 10, 'regular', GRAY, { maxLines: 1, minScale: 0.8 })]),
-        ].concat(tableRows(stream.slice(6), streamColor, streamVerdict, 11, true, false)), 20), { flex: 1 }),
+        ].concat(tableRows(stream.slice(6), streamColor, streamVerdict, 10, true, false)), 16), { flex: 1 }),
       ],
     },
     { type: 'spacer', flex: 1 },
