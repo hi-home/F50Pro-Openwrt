@@ -1,4 +1,4 @@
-// ipx.al IP 健康小组件 · Egern 通用脚本 (generic) v10
+// ipx.al IP 健康小组件 · Egern 通用脚本 (generic) v11
 // 数据来源:
 //   报告: https://ipx.al/api/report/self (当前出口) 或 /api/report/<IP>
 //   AI 检测: 与 ipx.al/ai 网页版同款做法 — 直接请求每家 AI 服务的
@@ -106,7 +106,7 @@ export default async function (ctx) {
   const SCORE_SEGS = [[0, 30, '#FF3B30'], [30, 50, '#FF9500'], [50, 70, '#FFCC00'], [70, 85, '#30D158'], [85, 100, '#34C759']];
   const SCORE_SEG_LABELS = ['D', 'C 30', 'B 50', 'A 70', 'A+ 85'];
   function barPiece(color, w) {
-    return { type: 'stack', direction: 'column', alignItems: 'center', flex: w, height: 4, backgroundColor: color, borderRadius: 3, children: [txt(' ', 1, 'regular', color)] };
+    return { type: 'stack', direction: 'column', alignItems: 'center', flex: w, height: 6, backgroundColor: color, borderRadius: 3, children: [txt(' ', 1, 'regular', color)] };
   }
   function scoreBarRow() {
     return { type: 'stack', direction: 'row', alignItems: 'center', gap: 2, children: SCORE_SEGS.map(([a, b, c]) => barPiece(c, b - a)) };
@@ -386,30 +386,30 @@ export default async function (ctx) {
     return { type: 'widget', url: reportUrl, padding: 12, gap: 3, refreshAfter, children: mediumKids };
   }
 
-  // ---- 主屏幕大: 地点行(IPX 放右上角, 省掉底部一行) + 左右两栏(左: IP/ASN/类型一行, 右: 分数徽章+▼+小条+刻度) + 三栏表(左: AI 表, 中/右: 流媒体表分两栏, 这样 12 家不用截掉) ----
-  function tableRows(items, colorFn, verdictFn, nameSize, useShort) {
+  // ---- 主屏幕大: 地点行(更新时间是算好的文字 · IPX) + 左右两栏(左: IP/ASN/类型一行, 右: 分数徽章+▼+小条+刻度) + 三栏表(左: AI 表, 中/右: 流媒体表分两栏) + 底部空白顶上去 ----
+  function tableRows(items, colorFn, verdictFn, nameSize, useShort, showHow) {
     return items.map((x) => row([
       checkItem(useShort ? x.short : x.name, colorFn(x.status), nameSize || 9),
       spacer(),
-      txt(verdictFn(x.status) + (x.how ? ' · ' + x.how : ''), 9, 'regular', GRAY, { maxLines: 1, minScale: 0.8 }),
+      txt(verdictFn(x.status) + (showHow === false ? '' : (x.how ? ' · ' + x.how : '')), nameSize || 9, 'regular', GRAY, { maxLines: 1, minScale: 0.8 }),
     ], 4));
   }
   const bigKids = [
     row([
-      txt(flag(cc) + ' ' + place, 12, 'semibold', undefined, { flex: 1, maxLines: 1, minScale: 0.8 }),
+      txt(flag(cc) + ' ' + place, 13, 'semibold', undefined, { flex: 1, maxLines: 1, minScale: 0.8 }),
       txt(relTime(fetchedAt) + ' · ' + label + (fromCache ? ' · 缓存' : ''), 10, 'regular', '#888888'),
     ]),
     {
       type: 'stack', direction: 'row', alignItems: 'start', gap: 12,
       children: [
         Object.assign(col([
-          txt(ipShown, 15, 'bold', undefined, { maxLines: 1, minScale: 0.7 }),
-          txt((asn ? asn + ' ' : '') + nativeLabel + ' · ' + typeLabel + (humanPct ? ' · 人类 ' + humanPct : ''), 9, 'medium', undefined, { maxLines: 1, minScale: 0.7 }),
+          txt(ipShown, 16, 'bold', undefined, { maxLines: 1, minScale: 0.7 }),
+          txt((asn ? asn + ' ' : '') + nativeLabel + ' · ' + typeLabel + (humanPct ? ' · 人类 ' + humanPct : ''), 10, 'medium', undefined, { maxLines: 1, minScale: 0.7 }),
         ], 2), { flex: 1 }),
         Object.assign(col([
           scoreBadgeRow(17, true),
           scoreBarRow(),
-          scoreBarLabels(8),
+          scoreBarLabels(9),
         ], 2), { flex: 1 }),
       ],
     },
@@ -417,16 +417,17 @@ export default async function (ctx) {
       type: 'stack', direction: 'row', alignItems: 'start', gap: 10,
       children: [
         Object.assign(col([
-          row([txt('AI 检测', 12, 'semibold'), spacer(), txt(aiOk + '/' + AI_SERVICES.length + ' 可用', 10, 'regular', GRAY)]),
-        ].concat(tableRows(ai, aiColor, aiVerdict, 9)), 2), { flex: 1 }),
+          row([txt('AI 检测', 13, 'semibold'), spacer(), txt(aiOk + '/' + AI_SERVICES.length + ' 可用', 10, 'regular', GRAY)]),
+        ].concat(tableRows(ai, aiColor, aiVerdict, 9)), 10), { flex: 1 }),
         Object.assign(col([
-          row([txt('流媒体', 12, 'semibold')]),
-        ].concat(tableRows(stream.slice(0, 6), streamColor, streamVerdict, 8, true)), 2), { flex: 1 }),
+          row([txt('流媒体', 13, 'semibold')]),
+        ].concat(tableRows(stream.slice(0, 6), streamColor, streamVerdict, 8, true, false)), 10), { flex: 1 }),
         Object.assign(col([
           row([spacer(), txt(streamOk + '/' + STREAM_SERVICES.length + ' 可看', 10, 'regular', GRAY)]),
-        ].concat(tableRows(stream.slice(6), streamColor, streamVerdict, 8, true)), 2), { flex: 1 }),
+        ].concat(tableRows(stream.slice(6), streamColor, streamVerdict, 8, true, false)), 10), { flex: 1 }),
       ],
     },
+    { type: 'spacer', flex: 1 },
   ];
-  return { type: 'widget', url: reportUrl, padding: 10, gap: 2, refreshAfter, children: bigKids };
+  return { type: 'widget', url: reportUrl, padding: 16, gap: 8, refreshAfter, children: bigKids };
 }
